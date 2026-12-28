@@ -1,0 +1,399 @@
+{
+  "engine": "Godot 4.7.2-stable",
+  "source_pipeline": "Blender 4.5.9 LTS + MPFB 2.0.18 + MakeHuman CC0 System Assets",
+  "license": "CC0 1.0",
+  "animations": [
+    {
+      "name": "idle",
+      "duration_sec": 2.4,
+      "loop": true,
+      "authored_speed_mps": 0.0
+    },
+    {
+      "name": "idle_alt",
+      "duration_sec": 3.2,
+      "loop": true,
+      "authored_speed_mps": 0.0
+    },
+    {
+      "name": "walk",
+      "duration_sec": 1.0,
+      "loop": true,
+      "authored_speed_mps": 1.45
+    },
+    {
+      "name": "jog",
+      "duration_sec": 0.72,
+      "loop": true,
+      "authored_speed_mps": 3.4
+    },
+    {
+      "name": "sprint",
+      "duration_sec": 0.52,
+      "loop": true,
+      "authored_speed_mps": 6.0
+    },
+    {
+      "name": "crouch_idle",
+      "duration_sec": 2.0,
+      "loop": true,
+      "authored_speed_mps": 0.0
+    },
+    {
+      "name": "crouch_walk",
+      "duration_sec": 1.1,
+      "loop": true,
+      "authored_speed_mps": 1.1
+    },
+    {
+      "name": "crouch_down",
+      "duration_sec": 0.36,
+      "loop": false,
+      "authored_speed_mps": 0.0
+    },
+    {
+      "name": "stand_up",
+      "duration_sec": 0.36,
+      "loop": false,
+      "authored_speed_mps": 0.0
+    },
+    {
+      "name": "turn_left_90",
+      "duration_sec": 0.44,
+      "loop": false,
+      "authored_speed_mps": 0.0
+    },
+    {
+      "name": "turn_right_90",
+      "duration_sec": 0.44,
+      "loop": false,
+      "authored_speed_mps": 0.0
+    },
+    {
+      "name": "walk_start",
+      "duration_sec": 0.36,
+      "loop": false,
+      "authored_speed_mps": 1.0
+    },
+    {
+      "name": "walk_stop",
+      "duration_sec": 0.36,
+      "loop": false,
+      "authored_speed_mps": 0.7
+    },
+    {
+      "name": "jump_start",
+      "duration_sec": 0.4,
+      "loop": false,
+      "authored_speed_mps": 0.0
+    },
+    {
+      "name": "fall",
+      "duration_sec": 0.8,
+      "loop": true,
+      "authored_speed_mps": 0.0
+    },
+    {
+      "name": "land",
+      "duration_sec": 0.36,
+      "loop": false,
+      "authored_speed_mps": 0.0
+    },
+    {
+      "name": "interact",
+      "duration_sec": 0.9,
+      "loop": false,
+      "authored_speed_mps": 0.0
+    },
+    {
+      "name": "talk",
+      "duration_sec": 2.2,
+      "loop": true,
+      "authored_speed_mps": 0.0
+    },
+    {
+      "name": "pickup",
+      "duration_sec": 1.1,
+      "loop": false,
+      "authored_speed_mps": 0.0
+    },
+    {
+      "name": "door_open",
+      "duration_sec": 0.84,
+      "loop": false,
+      "authored_speed_mps": 0.0
+    },
+    {
+      "name": "car_enter",
+      "duration_sec": 1.2,
+      "loop": false,
+      "authored_speed_mps": 0.0
+    },
+    {
+      "name": "car_exit",
+      "duration_sec": 1.2,
+      "loop": false,
+      "authored_speed_mps": 0.0
+    },
+    {
+      "name": "sit_drive",
+      "duration_sec": 2.0,
+      "loop": true,
+      "authored_speed_mps": 0.0
+    },
+    {
+      "name": "hit_react",
+      "duration_sec": 0.5,
+      "loop": false,
+      "authored_speed_mps": 0.0
+    },
+    {
+      "name": "punch",
+      "duration_sec": 0.54,
+      "loop": false,
+      "authored_speed_mps": 0.0
+    },
+    {
+      "name": "work",
+      "duration_sec": 1.6,
+      "loop": true,
+      "authored_speed_mps": 0.0
+    },
+    {
+      "name": "wait_lean",
+      "duration_sec": 2.4,
+      "loop": true,
+      "authored_speed_mps": 0.0
+    },
+    {
+      "name": "react_flee_look",
+      "duration_sec": 0.8,
+      "loop": false,
+      "authored_speed_mps": 0.0
+    }
+  ],
+  "characters": {
+    "ryudx": {
+      "id": "ryudx",
+      "file": "res://assets/characters/ryudx/ryudx.glb",
+      "height_m": 1.695,
+      "total_tris": 47446,
+      "size_kb": 14316.9,
+      "skeleton": "Skeleton3D",
+      "bones": {
+        "root": "Root",
+        "hips": "pelvis",
+        "spine": "spine_02",
+        "head": "head",
+        "hand_l": "hand_l",
+        "hand_r": "hand_r",
+        "foot_l": "foot_l",
+        "foot_r": "foot_r"
+      },
+      "variants": {
+        "hair": [
+          "hair_short04"
+        ],
+        "outfit": [
+          "outfit_streetwear"
+        ],
+        "shoes": [
+          "shoes_sneakers"
+        ]
+      },
+      "foot_diagnostics": {
+        "walk": {
+          "authored_speed_mps": 1.45,
+          "measured_stance_foot_speed_mps": 1.392,
+          "slip_ratio": 0.04
+        },
+        "jog": {
+          "authored_speed_mps": 3.4,
+          "measured_stance_foot_speed_mps": 2.93,
+          "slip_ratio": 0.138
+        },
+        "sprint": {
+          "authored_speed_mps": 6.0,
+          "measured_stance_foot_speed_mps": 5.399,
+          "slip_ratio": 0.1
+        },
+        "crouch_walk": {
+          "authored_speed_mps": 1.1,
+          "measured_stance_foot_speed_mps": 0.93,
+          "slip_ratio": 0.155
+        }
+      }
+    },
+    "npc_male_avg": {
+      "id": "npc_male_avg",
+      "file": "res://assets/characters/npc/npc_male_avg.glb",
+      "height_m": 1.715,
+      "total_tris": 104272,
+      "size_kb": 12069.0,
+      "skeleton": "Skeleton3D",
+      "bones": {
+        "root": "Root",
+        "hips": "pelvis",
+        "spine": "spine_02",
+        "head": "head",
+        "hand_l": "hand_l",
+        "hand_r": "hand_r",
+        "foot_l": "foot_l",
+        "foot_r": "foot_r"
+      },
+      "variants": {
+        "hair": [
+          "hair_short01",
+          "hair_short03",
+          "hair_short04"
+        ],
+        "outfit": [
+          "outfit_casual01",
+          "outfit_casual03",
+          "outfit_casual06",
+          "outfit_work",
+          "outfit_elegant"
+        ],
+        "shoes": [
+          "shoes_loafers",
+          "shoes_dress",
+          "shoes_sneakers"
+        ]
+      },
+      "foot_diagnostics": {
+        "walk": {
+          "authored_speed_mps": 1.45,
+          "measured_stance_foot_speed_mps": 1.392,
+          "slip_ratio": 0.04
+        },
+        "jog": {
+          "authored_speed_mps": 3.4,
+          "measured_stance_foot_speed_mps": 2.93,
+          "slip_ratio": 0.138
+        },
+        "sprint": {
+          "authored_speed_mps": 6.0,
+          "measured_stance_foot_speed_mps": 5.399,
+          "slip_ratio": 0.1
+        },
+        "crouch_walk": {
+          "authored_speed_mps": 1.1,
+          "measured_stance_foot_speed_mps": 0.93,
+          "slip_ratio": 0.155
+        }
+      }
+    },
+    "npc_male_heavy": {
+      "id": "npc_male_heavy",
+      "file": "res://assets/characters/npc/npc_male_heavy.glb",
+      "height_m": 1.719,
+      "total_tris": 79456,
+      "size_kb": 13651.5,
+      "skeleton": "Skeleton3D",
+      "bones": {
+        "root": "Root",
+        "hips": "pelvis",
+        "spine": "spine_02",
+        "head": "head",
+        "hand_l": "hand_l",
+        "hand_r": "hand_r",
+        "foot_l": "foot_l",
+        "foot_r": "foot_r"
+      },
+      "variants": {
+        "hair": [
+          "hair_short01",
+          "hair_short02"
+        ],
+        "outfit": [
+          "outfit_casual01",
+          "outfit_casual03",
+          "outfit_work"
+        ],
+        "shoes": [
+          "shoes_loafers",
+          "shoes_dress"
+        ]
+      },
+      "foot_diagnostics": {
+        "walk": {
+          "authored_speed_mps": 1.45,
+          "measured_stance_foot_speed_mps": 1.392,
+          "slip_ratio": 0.04
+        },
+        "jog": {
+          "authored_speed_mps": 3.4,
+          "measured_stance_foot_speed_mps": 2.93,
+          "slip_ratio": 0.138
+        },
+        "sprint": {
+          "authored_speed_mps": 6.0,
+          "measured_stance_foot_speed_mps": 5.399,
+          "slip_ratio": 0.1
+        },
+        "crouch_walk": {
+          "authored_speed_mps": 1.1,
+          "measured_stance_foot_speed_mps": 0.93,
+          "slip_ratio": 0.155
+        }
+      }
+    },
+    "npc_female_avg": {
+      "id": "npc_female_avg",
+      "file": "res://assets/characters/npc/npc_female_avg.glb",
+      "height_m": 1.695,
+      "total_tris": 79814,
+      "size_kb": 12612.0,
+      "skeleton": "Skeleton3D",
+      "bones": {
+        "root": "Root",
+        "hips": "pelvis",
+        "spine": "spine_02",
+        "head": "head",
+        "hand_l": "hand_l",
+        "hand_r": "hand_r",
+        "foot_l": "foot_l",
+        "foot_r": "foot_r"
+      },
+      "variants": {
+        "hair": [
+          "hair_bob01",
+          "hair_ponytail01",
+          "hair_long01"
+        ],
+        "outfit": [
+          "outfit_casual01",
+          "outfit_casual02",
+          "outfit_elegant01",
+          "outfit_sport01"
+        ],
+        "shoes": [
+          "shoes_boots",
+          "shoes_sneakers"
+        ]
+      },
+      "foot_diagnostics": {
+        "walk": {
+          "authored_speed_mps": 1.45,
+          "measured_stance_foot_speed_mps": 1.392,
+          "slip_ratio": 0.04
+        },
+        "jog": {
+          "authored_speed_mps": 3.4,
+          "measured_stance_foot_speed_mps": 2.93,
+          "slip_ratio": 0.138
+        },
+        "sprint": {
+          "authored_speed_mps": 6.0,
+          "measured_stance_foot_speed_mps": 5.399,
+          "slip_ratio": 0.1
+        },
+        "crouch_walk": {
+          "authored_speed_mps": 1.1,
+          "measured_stance_foot_speed_mps": 0.93,
+          "slip_ratio": 0.155
+        }
+      }
+    }
+  }
+}

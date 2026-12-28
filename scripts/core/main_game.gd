@@ -1,0 +1,45 @@
+class_name MainGame
+extends Node3D
+## Root bootstrapper for MILESTONE 87 — Stage 1.
+## Initializes Simpang 87 world, RyuDX protagonist, ThirdPersonCamera, NPCManager,
+## DistrictTracker, and MobileHUD.
+
+var world_builder: WorldBuilder
+var player: PlayerController
+var camera_rig: ThirdPersonCamera
+var npc_manager: NPCManager
+var district_tracker: DistrictTracker
+var hud: MobileHUD
+
+func _ready() -> void:
+	world_builder = WorldBuilder.new()
+	world_builder.name = "Simpang87World"
+	add_child(world_builder)
+	world_builder.build_world()
+
+	player = PlayerController.new()
+	player.name = "RyuDX"
+	add_child(player)
+	# Spawn RyuDX on the southern sidewalk facing Bundaran Simpang 87 & Tugu Milestone 87
+	player.global_position = Vector3(2.8, 0.25, 11.0)
+
+	camera_rig = ThirdPersonCamera.new()
+	camera_rig.name = "ThirdPersonCamera"
+	add_child(camera_rig)
+	camera_rig.set_target(player)
+	player.camera_rig = camera_rig
+
+	npc_manager = NPCManager.new()
+	npc_manager.name = "NPCManager"
+	add_child(npc_manager)
+	npc_manager.spawn_simpang87_npcs()
+
+	district_tracker = DistrictTracker.new()
+	district_tracker.name = "DistrictTracker"
+	district_tracker.player = player
+	add_child(district_tracker)
+
+	hud = MobileHUD.new()
+	hud.name = "MobileHUD"
+	add_child(hud)
+	hud.bind_world(player, camera_rig)

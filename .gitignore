@@ -1,0 +1,19 @@
+# Godot 4 ignores
+.godot/
+*.translation
+
+# Android build outputs & local keystores
+build/
+*.apk
+*.aab
+*.keystore
+*.jks
+!export_presets.cfg
+
+# Temporary & OS files
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
