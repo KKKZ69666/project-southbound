@@ -226,7 +226,7 @@
       "file": "res://assets/characters/ryudx/ryudx.glb",
       "height_m": 1.65,
       "total_tris": 26290,
-      "size_kb": 8126.4,
+      "size_kb": 8128.6,
       "skeleton": "Skeleton3D",
       "bones": {
         "root": "Root",
@@ -252,23 +252,23 @@
       "foot_diagnostics": {
         "walk": {
           "authored_speed_mps": 1.45,
-          "measured_stance_foot_speed_mps": 0.623,
-          "slip_ratio": 0.571
+          "measured_stance_foot_speed_mps": -0.27,
+          "slip_ratio": 1.186
         },
         "jog": {
           "authored_speed_mps": 3.45,
-          "measured_stance_foot_speed_mps": 3.118,
-          "slip_ratio": 0.096
+          "measured_stance_foot_speed_mps": -2.566,
+          "slip_ratio": 1.744
         },
         "run": {
           "authored_speed_mps": 3.45,
-          "measured_stance_foot_speed_mps": 3.118,
-          "slip_ratio": 0.096
+          "measured_stance_foot_speed_mps": -2.566,
+          "slip_ratio": 1.744
         },
         "sprint": {
           "authored_speed_mps": 6.1,
-          "measured_stance_foot_speed_mps": 5.493,
-          "slip_ratio": 0.1
+          "measured_stance_foot_speed_mps": -4.359,
+          "slip_ratio": 1.715
         },
         "crouch_walk": {
           "authored_speed_mps": 1.15,
@@ -282,7 +282,7 @@
       "file": "res://assets/characters/npc/npc_male_avg.glb",
       "height_m": 1.705,
       "total_tris": 94056,
-      "size_kb": 10184.3,
+      "size_kb": 10181.6,
       "skeleton": "Skeleton3D",
       "bones": {
         "root": "Root",
@@ -316,23 +316,23 @@
       "foot_diagnostics": {
         "walk": {
           "authored_speed_mps": 1.45,
-          "measured_stance_foot_speed_mps": 0.623,
-          "slip_ratio": 0.571
+          "measured_stance_foot_speed_mps": -0.27,
+          "slip_ratio": 1.186
         },
         "jog": {
           "authored_speed_mps": 3.45,
-          "measured_stance_foot_speed_mps": 3.118,
-          "slip_ratio": 0.096
+          "measured_stance_foot_speed_mps": -2.566,
+          "slip_ratio": 1.744
         },
         "run": {
           "authored_speed_mps": 3.45,
-          "measured_stance_foot_speed_mps": 3.118,
-          "slip_ratio": 0.096
+          "measured_stance_foot_speed_mps": -2.566,
+          "slip_ratio": 1.744
         },
         "sprint": {
           "authored_speed_mps": 6.1,
-          "measured_stance_foot_speed_mps": 5.493,
-          "slip_ratio": 0.1
+          "measured_stance_foot_speed_mps": -4.359,
+          "slip_ratio": 1.715
         },
         "crouch_walk": {
           "authored_speed_mps": 1.15,
@@ -346,7 +346,7 @@
       "file": "res://assets/characters/npc/npc_male_heavy.glb",
       "height_m": 1.699,
       "total_tris": 69240,
-      "size_kb": 8093.1,
+      "size_kb": 8091.8,
       "skeleton": "Skeleton3D",
       "bones": {
         "root": "Root",
@@ -376,23 +376,23 @@
       "foot_diagnostics": {
         "walk": {
           "authored_speed_mps": 1.45,
-          "measured_stance_foot_speed_mps": 0.623,
-          "slip_ratio": 0.571
+          "measured_stance_foot_speed_mps": -0.27,
+          "slip_ratio": 1.186
         },
         "jog": {
           "authored_speed_mps": 3.45,
-          "measured_stance_foot_speed_mps": 3.118,
-          "slip_ratio": 0.096
+          "measured_stance_foot_speed_mps": -2.566,
+          "slip_ratio": 1.744
         },
         "run": {
           "authored_speed_mps": 3.45,
-          "measured_stance_foot_speed_mps": 3.118,
-          "slip_ratio": 0.096
+          "measured_stance_foot_speed_mps": -2.566,
+          "slip_ratio": 1.744
         },
         "sprint": {
           "authored_speed_mps": 6.1,
-          "measured_stance_foot_speed_mps": 5.493,
-          "slip_ratio": 0.1
+          "measured_stance_foot_speed_mps": -4.359,
+          "slip_ratio": 1.715
         },
         "crouch_walk": {
           "authored_speed_mps": 1.15,
@@ -406,7 +406,7 @@
       "file": "res://assets/characters/npc/npc_female_avg.glb",
       "height_m": 1.478,
       "total_tris": 69598,
-      "size_kb": 7764.1,
+      "size_kb": 7764.5,
       "skeleton": "Skeleton3D",
       "bones": {
         "root": "Root",
@@ -438,23 +438,23 @@
       "foot_diagnostics": {
         "walk": {
           "authored_speed_mps": 1.45,
-          "measured_stance_foot_speed_mps": 0.623,
-          "slip_ratio": 0.571
+          "measured_stance_foot_speed_mps": -0.27,
+          "slip_ratio": 1.186
         },
         "jog": {
           "authored_speed_mps": 3.45,
-          "measured_stance_foot_speed_mps": 3.118,
-          "slip_ratio": 0.096
+          "measured_stance_foot_speed_mps": -2.566,
+          "slip_ratio": 1.744
         },
         "run": {
           "authored_speed_mps": 3.45,
-          "measured_stance_foot_speed_mps": 3.118,
-          "slip_ratio": 0.096
+          "measured_stance_foot_speed_mps": -2.566,
+          "slip_ratio": 1.744
         },
         "sprint": {
           "authored_speed_mps": 6.1,
-          "measured_stance_foot_speed_mps": 5.493,
-          "slip_ratio": 0.1
+          "measured_stance_foot_speed_mps": -4.359,
+          "slip_ratio": 1.715
         },
         "crouch_walk": {
           "authored_speed_mps": 1.15,

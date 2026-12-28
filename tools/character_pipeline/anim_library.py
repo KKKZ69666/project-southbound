@@ -208,63 +208,231 @@ def _lerp_pose(p0: dict, p1: dict, a: float) -> dict:
     return out
 
 
+def _sample_cyclic_keys(t: float, keys: list):
+    """Smoothly interpolate cyclic keyframes: list of (phase, pose_dict, pelvis_delta, curl_l, curl_r).
+    Last key wraps seamlessly to first key at phase=1.0.
+    """
+    t = t % 1.0
+    n = len(keys)
+    idx0 = 0
+    for i in range(n):
+        if keys[i][0] <= t:
+            idx0 = i
+    idx1 = (idx0 + 1) % n
+    p0 = keys[idx0][0]
+    p1 = keys[idx1][0] if idx1 > idx0 else 1.0
+    span = max(1e-5, p1 - p0)
+    u = (t - p0) / span
+    # Smooth cubic ease for natural acceleration/deceleration between key poses
+    a = u * u * (3.0 - 2.0 * u)
+    pose = _lerp_pose(keys[idx0][1], keys[idx1][1], a)
+    delta = keys[idx0][2].lerp(keys[idx1][2], a)
+    cl = keys[idx0][3] + (keys[idx1][3] - keys[idx0][3]) * a
+    cr = keys[idx0][4] + (keys[idx1][4] - keys[idx0][4]) * a
+    return pose, delta, cl, cr
+
+
+def _mirror_pose(pose: dict) -> dict:
+    """Mirror a pose dictionary left <-> right (inverting roll & yaw signs on center/paired bones)."""
+    out = {}
+    for k, v in pose.items():
+        if k.endswith("_l"):
+            mk = k[:-2] + "_r"
+            out[mk] = (v[0], -v[1], -v[2])
+        elif k.endswith("_r"):
+            mk = k[:-2] + "_l"
+            out[mk] = (v[0], -v[1], -v[2])
+        else:
+            out[k] = (v[0], -v[1], -v[2])
+    return out
+
+
+def _eval_walk_keys(t: float):
+    """Crisp, natural 4-phase human walk cycle (1.45 m/s):
+    t=0.00: Right heel strike, Left toe-off, Left arm forward, Right arm back.
+    t=0.25: Right stance passing, Left knee swinging through, arms passing sides.
+    t=0.50: Left heel strike (mirror of 0.00).
+    t=0.75: Left stance passing (mirror of 0.25).
+    """
+    contact_r = {
+        "pelvis": (3.0, -2.0, -6.0),
+        "spine_01": (2.5, 1.0, 3.0),
+        "spine_02": (2.0, 1.0, 5.0),
+        "spine_03": (1.5, 0.0, 4.0),
+        "neck_01": (-2.0, 0.0, -3.0),
+        "head": (-2.5, 0.0, -3.0),
+        # Opposite arm (Left) swings forward; Right arm swings cleanly back behind hip
+        "clavicle_l": (0.0, 3.0, 3.0),
+        "upperarm_l": (-32.0, 36.0, -4.0),
+        "lowerarm_l": (-22.0, 0.0, 6.0),
+        "clavicle_r": (0.0, -3.0, 3.0),
+        "upperarm_r": (46.0, -36.0, 4.0),
+        "lowerarm_r": (14.0, 0.0, -4.0),
+        # Right leg reaching forward for heel strike; Left leg extending back at toe-off
+        "thigh_r": (-28.0, 0.0, 0.0),
+        "calf_r": (8.0, 0.0, 0.0),
+        "foot_r": (-14.0, 0.0, 0.0),
+        "ball_r": (0.0, 0.0, 0.0),
+        "thigh_l": (24.0, 0.0, 0.0),
+        "calf_l": (16.0, 0.0, 0.0),
+        "foot_l": (22.0, 0.0, 0.0),
+        "ball_l": (-22.0, 0.0, 0.0),
+    }
+    passing_r = {
+        "pelvis": (2.5, 2.5, 0.0),
+        "spine_01": (2.0, -1.0, 0.0),
+        "spine_02": (2.0, -1.0, 0.0),
+        "spine_03": (1.0, 0.0, 0.0),
+        "neck_01": (-1.5, 0.0, 0.0),
+        "head": (-2.0, 0.0, 0.0),
+        "clavicle_l": (0.0, 4.0, 0.0),
+        "upperarm_l": (6.0, 38.0, -3.0),
+        "lowerarm_l": (-10.0, 0.0, 5.0),
+        "clavicle_r": (0.0, -4.0, 0.0),
+        "upperarm_r": (6.0, -38.0, 3.0),
+        "lowerarm_r": (-10.0, 0.0, -5.0),
+        # Right leg vertical supporting weight; Left leg flexing forward through mid-swing
+        "thigh_r": (-4.0, 0.0, 0.0),
+        "calf_r": (10.0, 0.0, 0.0),
+        "foot_r": (-4.0, 0.0, 0.0),
+        "ball_r": (0.0, 0.0, 0.0),
+        "thigh_l": (-14.0, 0.0, 0.0),
+        "calf_l": (48.0, 0.0, 0.0),
+        "foot_l": (8.0, 0.0, 0.0),
+        "ball_l": (0.0, 0.0, 0.0),
+    }
+    keys = [
+        (0.00, contact_r, Vector((0.0, 0.0, -0.04)), 0.36, 0.36),
+        (0.25, passing_r, Vector((0.0, 0.0, 0.01)),  0.36, 0.36),
+        (0.50, _mirror_pose(contact_r), Vector((0.0, 0.0, -0.04)), 0.36, 0.36),
+        (0.75, _mirror_pose(passing_r), Vector((0.0, 0.0, 0.01)),  0.36, 0.36),
+    ]
+    return _sample_cyclic_keys(t, keys)
+
+
+def _eval_run_keys(t: float, is_sprint: bool = False):
+    """Exact 4-phase / 5-frame Run & Sprint cycle matching the user's attached reference diagram:
+    - Frame 1 (t=0.00): Full stride flight — Front thigh high forward (-52°/-62°), shin reaching
+      forward (knee +34°), Back leg extended straight back (thigh +34°/+44°, knee +30°),
+      Front arm bent ~90° horizontally forward, Back arm extended straight behind hip!
+    - Frame 2 (t=0.25): Stance passing — Stance foot planted flat on ground, Swing knee tucked
+      tight forward (thigh -44°, knee +98°), arms passing torso.
+    - Frame 3 (t=0.50): Exact mirror of Frame 1.
+    - Frame 4 (t=0.75): Exact mirror of Frame 2.
+    """
+    lean = 18.0 if is_sprint else 11.0
+    f_thigh = -62.0 if is_sprint else -52.0
+    f_knee = 36.0 if is_sprint else 34.0
+    b_thigh = 44.0 if is_sprint else 34.0
+    b_knee = 36.0 if is_sprint else 30.0
+    f_arm = -48.0 if is_sprint else -38.0
+    f_elb = -78.0 if is_sprint else -72.0
+    b_arm = 80.0 if is_sprint else 68.0
+    b_elb = 20.0 if is_sprint else 24.0
+    curl = 0.90 if is_sprint else 0.72
+
+    # Frame 1 / Frame 5: Full extension stride (Right leg forward, Left leg back)
+    flight_r = {
+        "pelvis": (lean * 0.30, -3.0, -9.0),
+        "spine_01": (lean * 0.35, 1.5, 4.5),
+        "spine_02": (lean * 0.35, 1.0, 6.5),
+        "spine_03": (lean * 0.25, 0.0, 4.5),
+        "neck_01": (-lean * 0.45, 0.0, -4.0),
+        "head": (-lean * 0.45, 0.0, -4.0),
+        # Left arm (opposite front leg) bent ~90° forward; Right arm swung straight back!
+        "clavicle_l": (0.0, 2.0, 5.0),
+        "upperarm_l": (f_arm, 32.0, -4.0),
+        "lowerarm_l": (f_elb, 0.0, 10.0),
+        "clavicle_r": (0.0, -2.0, 5.0),
+        "upperarm_r": (b_arm, -34.0, 4.0),
+        "lowerarm_r": (b_elb, 0.0, -4.0),
+        # Right leg reaching far forward; Left leg trailing far back
+        "thigh_r": (f_thigh, 0.0, 0.0),
+        "calf_r": (f_knee, 0.0, 0.0),
+        "foot_r": (-14.0, 0.0, 0.0),
+        "ball_r": (0.0, 0.0, 0.0),
+        "thigh_l": (b_thigh, 0.0, 0.0),
+        "calf_l": (b_knee, 0.0, 0.0),
+        "foot_l": (28.0, 0.0, 0.0),
+        "ball_l": (-18.0, 0.0, 0.0),
+    }
+
+    # Frame 2: Contact / Passing (Right foot planted flat on ground, Left knee tucked high!)
+    pass_r = {
+        "pelvis": (lean * 0.35, 3.0, 2.0),
+        "spine_01": (lean * 0.35, -1.5, -1.0),
+        "spine_02": (lean * 0.35, -1.0, -1.0),
+        "spine_03": (lean * 0.20, 0.0, 0.0),
+        "neck_01": (-lean * 0.45, 0.0, 0.0),
+        "head": (-lean * 0.45, 0.0, 0.0),
+        # Arms passing alongside ribs (elbows bent cleanly)
+        "clavicle_l": (0.0, 3.0, 0.0),
+        "upperarm_l": (8.0, 34.0, -3.0),
+        "lowerarm_l": (-56.0, 0.0, 8.0),
+        "clavicle_r": (0.0, -3.0, 0.0),
+        "upperarm_r": (-6.0, -34.0, 3.0),
+        "lowerarm_r": (-64.0, 0.0, -8.0),
+        # Right leg planted supporting body; Left leg tucked tight & driving knee forward
+        "thigh_r": (-8.0, 0.0, 0.0),
+        "calf_r": (24.0, 0.0, 0.0),
+        "foot_r": (-14.0, 0.0, 0.0),
+        "ball_r": (0.0, 0.0, 0.0),
+        "thigh_l": (-42.0 if not is_sprint else -50.0, 0.0, 0.0),
+        "calf_l": (96.0 if not is_sprint else 108.0, 0.0, 0.0),
+        "foot_l": (20.0, 0.0, 0.0),
+        "ball_l": (0.0, 0.0, 0.0),
+    }
+
+    z_flight = 0.075 if is_sprint else 0.055
+    z_contact = -0.055 if is_sprint else -0.045
+    keys = [
+        (0.00, flight_r, Vector((0.0, 0.0, z_flight)),  curl, curl),
+        (0.25, pass_r,   Vector((0.0, 0.0, z_contact)), curl, curl),
+        (0.50, _mirror_pose(flight_r), Vector((0.0, 0.0, z_flight)),  curl, curl),
+        (0.75, _mirror_pose(pass_r),   Vector((0.0, 0.0, z_contact)), curl, curl),
+    ]
+    return _sample_cyclic_keys(t, keys)
+
+
 def _eval_gait(phase: float, stride_deg: float, back_ext_deg: float, knee_lift: float,
                knee_stance: float, arm_swing: float, arm_elbow: float, arm_drop: float,
                lean: float, bob: float, hip_drop: float, crouch_base: float = 0.0,
                flight_lift: float = 0.0):
-    """Biomechanical gait cycle with distinct Walk, Run (reference sheet), and Sprint profiles."""
+    """Used for crouch_walk."""
     tau = 2.0 * math.pi
     pL = phase
     pR = (phase + 0.5) % 1.0
 
     def leg_angles(p):
-        # Asymmetric forward drive vs backward push-off extension
         c_val = math.cos(tau * p)
         thigh = (-stride_deg * c_val if c_val >= 0.0 else -back_ext_deg * c_val) - crouch_base * 0.85
-        # High knee drive during swing (p in 0.55..0.95) + soft knee cushion on contact (p in 0.0..0.32)
         swing_bump = max(0.0, math.sin(tau * (p - 0.52))) ** 1.25
         accept_bump = max(0.0, math.sin(math.pi * (p / 0.34))) if p < 0.34 else 0.0
         knee = crouch_base * 1.55 + knee_stance * accept_bump + knee_lift * swing_bump
-        # Ankle dorsiflexes at heel strike, plantarflexes powerfully at push-off (p~0.42..0.55)
         foot = -12.0 * max(0.0, c_val) + 22.0 * max(0.0, -math.cos(tau * (p - 0.04))) - crouch_base * 0.50
         ball = -22.0 * max(0.0, math.sin(tau * (p - 0.32))) if (0.32 < p < 0.62) else 0.0
         return thigh, knee, foot, ball
 
     thL, knL, ftL, blL = leg_angles(pL)
     thR, knR, ftR, blR = leg_angles(pR)
-
-    # Vertical hip motion: lowest on contact cushion, highest on flight/passing
-    z_bob = -hip_drop + flight_lift * max(0.0, -math.cos(2.0 * tau * (phase - 0.14))) - bob * math.cos(2.0 * tau * (phase - 0.12))
-    pelvis_yaw = (7.5 if stride_deg > 35 else 5.0) * math.cos(tau * phase)
-    pelvis_roll = 3.2 * math.sin(tau * phase)
-    torso_yaw = -pelvis_yaw * 1.25
-
+    z_bob = -hip_drop - bob * math.cos(2.0 * tau * (phase - 0.12))
+    pelvis_yaw = 5.0 * math.cos(tau * phase)
+    torso_yaw = -pelvis_yaw * 1.2
     armL = arm_swing * math.cos(tau * phase)
     armR = -arm_swing * math.cos(tau * phase)
-    elbL = arm_elbow + max(0.0, -armL) * 0.52
-    elbR = arm_elbow + max(0.0, -armR) * 0.52
-
     pose = {
-        "pelvis": (lean * 0.25, pelvis_roll, pelvis_yaw),
-        "spine_01": (lean * 0.35, -pelvis_roll * 0.45, torso_yaw * 0.35),
-        "spine_02": (lean * 0.35, -pelvis_roll * 0.30, torso_yaw * 0.40),
+        "pelvis": (lean * 0.25, 2.5 * math.sin(tau * phase), pelvis_yaw),
+        "spine_01": (lean * 0.35, 0.0, torso_yaw * 0.35),
+        "spine_02": (lean * 0.35, 0.0, torso_yaw * 0.40),
         "spine_03": (lean * 0.25, 0.0, torso_yaw * 0.25),
         "neck_01": (-lean * 0.45, 0.0, -torso_yaw * 0.35),
         "head": (-lean * 0.45, 0.0, -torso_yaw * 0.35),
-        "clavicle_l": (0.0, 3.0, torso_yaw * 0.15),
         "upperarm_l": (armL, arm_drop, -4.0),
-        "lowerarm_l": (-elbL, 0.0, 8.0),
-        "clavicle_r": (0.0, -3.0, torso_yaw * 0.15),
+        "lowerarm_l": (-arm_elbow, 0.0, 8.0),
         "upperarm_r": (armR, -arm_drop, 4.0),
-        "lowerarm_r": (-elbR, 0.0, -8.0),
-        "thigh_l": (thL, 0.0, 0.0),
-        "calf_l": (knL, 0.0, 0.0),
-        "foot_l": (ftL, 0.0, 0.0),
-        "ball_l": (blL, 0.0, 0.0),
-        "thigh_r": (thR, 0.0, 0.0),
-        "calf_r": (knR, 0.0, 0.0),
-        "foot_r": (ftR, 0.0, 0.0),
-        "ball_r": (blR, 0.0, 0.0),
+        "lowerarm_r": (-arm_elbow, 0.0, -8.0),
+        "thigh_l": (thL, 0.0, 0.0), "calf_l": (knL, 0.0, 0.0), "foot_l": (ftL, 0.0, 0.0), "ball_l": (blL, 0.0, 0.0),
+        "thigh_r": (thR, 0.0, 0.0), "calf_r": (knR, 0.0, 0.0), "foot_r": (ftR, 0.0, 0.0), "ball_r": (blR, 0.0, 0.0),
     }
     return pose, Vector((0.0, 0.0, z_bob))
 
@@ -279,7 +447,6 @@ def _eval_clip(name: str, t: float):
 
     # --- IDLE VARIATIONS ---
     if name == "idle":
-        # Subtle breathing, natural weight shift onto left/right hip, slight head glance
         p = _merge(base, {
             "pelvis": (0.0, 1.8 * s, 2.2 * s),
             "spine_01": (1.2 * s2, -0.8 * s, -0.8 * s),
@@ -297,7 +464,6 @@ def _eval_clip(name: str, t: float):
         return p, Vector((0.014 * s, 0.0, -0.008)), 0.36, 0.36
 
     if name == "idle_alt":
-        # Classic street-idle look left/right + shoulder roll
         look = 28.0 * math.sin(tau * t)
         p = _merge(base, {
             "pelvis": (0.0, 2.2 * s, 3.0 * s),
@@ -321,25 +487,15 @@ def _eval_clip(name: str, t: float):
         })
         return p, Vector((0.0, 0.0, -0.01)), 0.40, 0.35
 
-    # --- LOCOMOTION: WALK / RUN / SPRINT ---
+    # --- LOCOMOTION: WALK / RUN / SPRINT (Exact reference-sheet keyframes) ---
     if name == "walk":
-        p, d = _eval_gait(t, stride_deg=25.0, back_ext_deg=22.0, knee_lift=46.0, knee_stance=10.0,
-                          arm_swing=24.0, arm_elbow=18.0, arm_drop=36.0, lean=4.5, bob=0.020, hip_drop=0.025)
-        return p, d, 0.36, 0.36
+        return _eval_walk_keys(t)
 
     if name in ("jog", "run"):
-        # Matches attached Run reference: clear flight extension, crisp high knee drive, 90° athletic arms
-        p, d = _eval_gait(t, stride_deg=44.0, back_ext_deg=36.0, knee_lift=84.0, knee_stance=18.0,
-                          arm_swing=48.0, arm_elbow=74.0, arm_drop=32.0, lean=12.5, bob=0.036,
-                          hip_drop=0.048, flight_lift=0.055)
-        return p, d, 0.72, 0.72
+        return _eval_run_keys(t, is_sprint=False)
 
     if name == "sprint":
-        # Distinct aggressive sprint: 22° lean, huge stride & knee drive, pumping elbows, tight fists
-        p, d = _eval_gait(t, stride_deg=58.0, back_ext_deg=48.0, knee_lift=108.0, knee_stance=24.0,
-                          arm_swing=72.0, arm_elbow=94.0, arm_drop=28.0, lean=22.0, bob=0.046,
-                          hip_drop=0.068, flight_lift=0.078)
-        return p, d, 0.92, 0.92
+        return _eval_run_keys(t, is_sprint=True)
 
     if name == "walk_start":
         a = 0.5 - 0.5 * math.cos(math.pi * t)
