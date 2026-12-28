@@ -1,16 +1,20 @@
 class_name WorldBuilder
 extends Node3D
-## Builds the complete Stage 1 open-world town of Simpang 87 (MILESTONE 87):
-## - Connected road grid + sidewalks + curbs + lane markings + crosswalks
-## - Bundaran Simpang 87 central plaza & Tugu Milestone 87 landmark monument
-## - 4 recognizable districts:
-##     1. Simpang 87 Central (Bundaran & Tugu)
-##     2. Kampung Melati (NW residential tiled-roof houses, fences, empty lot, openable safehouse door)
-##     3. Pasar & Ruko Selatan (SW Warung Kopi Nusantara + SE Bengkel Motor Jaya + parked Surya 87 sedan)
-##     4. Taman Kota & Kantor Timur (NE public park + mid-rise office buildings + parking area)
-## - Streetlights, electric poles, traffic signs, tropical shade trees & coconut palms
-## - Perimeter hills, distant volcanic landmark (Gunung Selatan), and skyline silhouettes
-## - Interactive doors, inspectable landmarks, pickups, and parked vehicle
+## Builds the refined Stage 1 open-world town of Simpang 87 (MILESTONE 87):
+## - Balanced tropical golden-hour lighting, ACES color grading & atmospheric fog
+## - Connected road grid + raised curbs + edge/center lane markings + crosswalks
+## - Bundaran Simpang 87 central plaza, bollards & Tugu Milestone 87 landmark
+## - Detailed multi-part Indonesian architecture (houses with eaves/stairs/shutters/walls,
+##   ruko shophouses with colonnades/balconies/rolling shutters/water tanks, stepped offices)
+## - Sculpted 3D palm trees & broadleaf shade trees (GLB props with natural variation)
+## - Detailed Surya 87 compact sedan GLB with visible RHD interior & aligned seat
+## - Urban furniture: bus stop shelter, benches, planters, trash bins, streetlights, signs
+
+const PROP_PALM_TALL := "res://assets/props/palm_tall.glb"
+const PROP_PALM_CURVED := "res://assets/props/palm_curved.glb"
+const PROP_SHADE_A := "res://assets/props/shade_tree_a.glb"
+const PROP_SHADE_B := "res://assets/props/shade_tree_b.glb"
+const PROP_SEDAN := "res://assets/props/surya87_sedan.glb"
 
 var world_env: WorldEnvironment
 var sun_light: DirectionalLight3D
@@ -31,7 +35,7 @@ func build_world() -> void:
 	_apply_graphics_preset(GameSettings.graphics_preset)
 
 # ============================================================================
-# LIGHTING & ATMOSPHERE
+# LIGHTING, SKY & COLOR GRADING (Rich, warm, non-washed-out)
 # ============================================================================
 func _setup_sky_and_lighting() -> void:
 	world_env = WorldEnvironment.new()
@@ -40,37 +44,42 @@ func _setup_sky_and_lighting() -> void:
 
 	var sky := Sky.new()
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.24, 0.48, 0.78)
-	sky_mat.sky_horizon_color = Color(0.92, 0.74, 0.56)
-	sky_mat.ground_bottom_color = Color(0.22, 0.24, 0.20)
-	sky_mat.ground_horizon_color = Color(0.76, 0.64, 0.50)
-	sky_mat.sun_angle_max = 28.0
-	sky_mat.sun_curve = 0.08
+	sky_mat.sky_top_color = Color(0.14, 0.36, 0.68)
+	sky_mat.sky_horizon_color = Color(0.84, 0.66, 0.48)
+	sky_mat.sky_curve = 0.14
+	sky_mat.ground_bottom_color = Color(0.18, 0.20, 0.17)
+	sky_mat.ground_horizon_color = Color(0.62, 0.52, 0.42)
+	sky_mat.sun_angle_max = 22.0
+	sky_mat.sun_curve = 0.06
 	sky.sky_material = sky_mat
 
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.65
+	env.ambient_light_energy = 0.42
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.05
+	env.tonemap_exposure = 0.92
+	env.adjustment_enabled = true
+	env.adjustment_brightness = 0.98
+	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 1.07
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.86, 0.74, 0.62)
-	env.fog_density = 0.0022
-	env.fog_sky_affect = 0.35
+	env.fog_light_color = Color(0.76, 0.66, 0.56)
+	env.fog_density = 0.0014
+	env.fog_sky_affect = 0.25
 	world_env.environment = env
 	add_child(world_env)
 
 	sun_light = DirectionalLight3D.new()
 	sun_light.name = "SunLight"
-	sun_light.light_color = Color(1.0, 0.90, 0.74)
-	sun_light.light_energy = 1.65
+	sun_light.light_color = Color(1.0, 0.88, 0.72)
+	sun_light.light_energy = 1.25
 	sun_light.shadow_enabled = true
-	sun_light.shadow_bias = 0.04
-	sun_light.shadow_normal_bias = 1.5
+	sun_light.shadow_bias = 0.025
+	sun_light.shadow_normal_bias = 1.2
 	sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun_light.directional_shadow_max_distance = 95.0
-	sun_light.rotation_degrees = Vector3(-36.0, -42.0, 0.0)
+	sun_light.rotation_degrees = Vector3(-30.0, -38.0, 0.0)
 	add_child(sun_light)
 
 func _apply_graphics_preset(preset: String) -> void:
@@ -80,18 +89,18 @@ func _apply_graphics_preset(preset: String) -> void:
 		"low":
 			sun_light.directional_shadow_max_distance = 45.0
 			sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-			world_env.environment.fog_density = 0.0032
+			world_env.environment.fog_density = 0.0022
 		"medium":
 			sun_light.directional_shadow_max_distance = 85.0
 			sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-			world_env.environment.fog_density = 0.0022
+			world_env.environment.fog_density = 0.0014
 		"high":
 			sun_light.directional_shadow_max_distance = 135.0
 			sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-			world_env.environment.fog_density = 0.0018
+			world_env.environment.fog_density = 0.0012
 
 # ============================================================================
-# GEOMETRY HELPERS (guaranteed grounded, clean collision)
+# GEOMETRY & PROP HELPERS
 # ============================================================================
 func _add_box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material,
 		with_collision: bool = true, rot_y_deg: float = 0.0, col_layer: int = 1) -> Node3D:
@@ -149,6 +158,32 @@ func _add_cyl(parent: Node3D, top_r: float, bot_r: float, height: float, pos: Ve
 	parent.add_child(root)
 	return root
 
+func _spawn_prop_glb(parent: Node3D, path: String, pos: Vector3, rot_y_deg: float,
+		scale_vec: Vector3, col_radius: float = 0.0, col_height: float = 0.0) -> Node3D:
+	var holder := Node3D.new()
+	holder.position = pos
+	holder.rotation_degrees.y = rot_y_deg
+	holder.scale = scale_vec
+	parent.add_child(holder)
+	if ResourceLoader.exists(path):
+		var packed := load(path) as PackedScene
+		if packed:
+			var inst := packed.instantiate()
+			holder.add_child(inst)
+	if col_radius > 0.0 and col_height > 0.0:
+		var sb := StaticBody3D.new()
+		sb.collision_layer = 1
+		sb.collision_mask = 0
+		var cs := CollisionShape3D.new()
+		var cy := CylinderShape3D.new()
+		cy.radius = col_radius
+		cy.height = col_height
+		cs.shape = cy
+		cs.position = Vector3(0.0, col_height * 0.5, 0.0)
+		sb.add_child(cs)
+		holder.add_child(sb)
+	return holder
+
 # ============================================================================
 # TERRAIN & PERIMETER HILLS
 # ============================================================================
@@ -157,65 +192,70 @@ func _build_ground_and_perimeter_terrain() -> void:
 	terrain_root.name = "Terrain"
 	add_child(terrain_root)
 
-	# Flat playable town baseplate (240m x 240m) at Y = 0
-	var grass_mat := MaterialLibrary.get_pbr("grass", Vector3(0.08, 0.08, 0.08), Color(0.88, 0.92, 0.84), 0.95)
-	_add_box(terrain_root, Vector3(260.0, 2.0, 260.0), Vector3(0.0, -1.0, 0.0), grass_mat, true)
+	var grass_mat := MaterialLibrary.get_pbr("grass", Vector3(0.08, 0.08, 0.08), Color(0.76, 0.82, 0.70), 0.94)
+	_add_box(terrain_root, Vector3(280.0, 2.0, 280.0), Vector3(0.0, -1.0, 0.0), grass_mat, true)
 
-	# Gentle perimeter slopes & hills around the outer town boundary (keeps player inside naturally)
-	var dirt_mat := MaterialLibrary.get_pbr("dirt", Vector3(0.06, 0.06, 0.06), Color(0.84, 0.80, 0.72), 0.96)
-	var rock_mat := MaterialLibrary.get_pbr("rock", Vector3(0.05, 0.05, 0.05), Color(0.75, 0.72, 0.68), 0.92)
+	# Smooth perimeter embankments & rolling green/earth hills
+	var dirt_mat := MaterialLibrary.get_pbr("dirt", Vector3(0.06, 0.06, 0.06), Color(0.74, 0.70, 0.62), 0.95)
+	var rock_mat := MaterialLibrary.get_pbr("rock", Vector3(0.05, 0.05, 0.05), Color(0.68, 0.66, 0.62), 0.92)
 	var hill_specs := [
-		[Vector3(-128, 4.0, -90), 34.0, 18.0, 14.0, grass_mat],
-		[Vector3(-125, 3.0, 35), 28.0, 14.0, 11.0, grass_mat],
-		[Vector3(128, 3.5, -60), 32.0, 16.0, 13.0, grass_mat],
-		[Vector3(125, 4.5, 85), 36.0, 20.0, 15.0, dirt_mat],
-		[Vector3(-45, 4.0, -128), 40.0, 22.0, 14.0, grass_mat],
-		[Vector3(55, 5.0, -132), 44.0, 24.0, 16.0, rock_mat],
-		[Vector3(-60, 4.0, 128), 38.0, 18.0, 13.0, grass_mat],
-		[Vector3(48, 3.5, 130), 35.0, 16.0, 12.0, dirt_mat],
+		[Vector3(-130, 4.0, -90), 38.0, 18.0, 14.0, grass_mat],
+		[Vector3(-126, 3.0, 35), 32.0, 14.0, 11.0, grass_mat],
+		[Vector3(130, 3.5, -60), 36.0, 16.0, 13.0, grass_mat],
+		[Vector3(126, 4.5, 85), 40.0, 20.0, 15.0, dirt_mat],
+		[Vector3(-45, 4.0, -130), 44.0, 22.0, 14.0, grass_mat],
+		[Vector3(55, 5.0, -134), 48.0, 24.0, 16.0, rock_mat],
+		[Vector3(-60, 4.0, 130), 42.0, 18.0, 13.0, grass_mat],
+		[Vector3(48, 3.5, 132), 38.0, 16.0, 12.0, dirt_mat],
 	]
 	for h in hill_specs:
-		_add_cyl(terrain_root, h[2], h[1], h[3], h[0], h[4], true, 12)
+		_add_cyl(terrain_root, h[2], h[1], h[3], h[0], h[4], true, 14)
 
 # ============================================================================
-# CONNECTED ROAD NETWORK, SIDEWALKS & MARKINGS
+# CONNECTED ROAD NETWORK, CURBS, SIDEWALKS & MARKINGS
 # ============================================================================
 func _build_road_network() -> void:
 	var roads := Node3D.new()
 	roads.name = "RoadNetwork"
 	add_child(roads)
 
-	var asphalt := MaterialLibrary.get_pbr("asphalt", Vector3(0.18, 0.18, 0.18), Color(0.62, 0.63, 0.65), 0.88)
-	var sidewalk := MaterialLibrary.get_pbr("sidewalk", Vector3(0.32, 0.32, 0.32), Color(0.92, 0.90, 0.86), 0.85)
-	var yellow_line := MaterialLibrary.get_flat(Color(0.95, 0.76, 0.18), 0.65)
-	var white_line := MaterialLibrary.get_flat(Color(0.93, 0.93, 0.91), 0.70)
+	var asphalt := MaterialLibrary.get_pbr("asphalt", Vector3(0.18, 0.18, 0.18), Color(0.46, 0.47, 0.50), 0.90)
+	var sidewalk := MaterialLibrary.get_pbr("sidewalk", Vector3(0.32, 0.32, 0.32), Color(0.84, 0.82, 0.78), 0.86)
+	var curb_mat := MaterialLibrary.get_pbr("concrete", Vector3(0.4, 0.4, 0.4), Color(0.76, 0.76, 0.74), 0.84)
+	var yellow_line := MaterialLibrary.get_flat(Color(0.92, 0.72, 0.16), 0.65)
+	var white_line := MaterialLibrary.get_flat(Color(0.88, 0.88, 0.86), 0.72)
 
-	# Main N-S Avenue (Jl. Raya Selatan): X = 0, width 12m, length 180m
+	# Main N-S Avenue (Jl. Raya Selatan) & Main E-W Avenue (Jl. Merdeka)
 	_add_box(roads, Vector3(12.0, 0.10, 180.0), Vector3(0.0, 0.01, 0.0), asphalt, true)
-	# Main E-W Avenue (Jl. Merdeka): Z = 0, width 12m, length 180m
 	_add_box(roads, Vector3(180.0, 0.10, 12.0), Vector3(0.0, 0.015, 0.0), asphalt, true)
 
-	# Secondary Ring Streets at +/- 64m (width 8m, length 136m)
+	# Secondary Ring Streets at +/- 64m
 	_add_box(roads, Vector3(136.0, 0.10, 8.0), Vector3(0.0, 0.01, -64.0), asphalt, true)
 	_add_box(roads, Vector3(136.0, 0.10, 8.0), Vector3(0.0, 0.01, 64.0), asphalt, true)
 	_add_box(roads, Vector3(8.0, 0.10, 136.0), Vector3(-64.0, 0.012, 0.0), asphalt, true)
 	_add_box(roads, Vector3(8.0, 0.10, 136.0), Vector3(64.0, 0.012, 0.0), asphalt, true)
 
-	# Raised Sidewalk quadrants (4 clean city blocks: +/-10..+/-56, raised Y = 0.16m)
-	# Creating full sidewalk aprons around each block guarantees zero gaps & smooth curbs!
+	# Raised Sidewalk quadrants + distinct raised concrete curb strips around every block
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
 			var cx: float = float(sx) * 33.0
 			var cz: float = float(sz) * 33.0
-			# Outer 54x54 block sidewalk rim (height 0.16m)
 			_add_box(roads, Vector3(54.0, 0.16, 54.0), Vector3(cx, 0.08, cz), sidewalk, true)
+			# Crisp raised curbstone borders on inner avenue sides
+			_add_box(roads, Vector3(0.32, 0.19, 54.0), Vector3(cx - float(sx) * 26.84, 0.095, cz), curb_mat, false)
+			_add_box(roads, Vector3(54.0, 0.19, 0.32), Vector3(cx, 0.095, cz - float(sz) * 26.84), curb_mat, false)
 
-	# Dashed yellow centerlines on Main N-S and E-W avenues
+	# Dashed yellow centerlines & solid white shoulder edge lines
 	for i in range(-80, 84, 8):
 		if abs(i) < 12:
-			continue # Leave central Bundaran clear
+			continue
 		_add_box(roads, Vector3(0.18, 0.02, 3.6), Vector3(0.0, 0.068, float(i)), yellow_line, false)
 		_add_box(roads, Vector3(3.6, 0.02, 0.18), Vector3(float(i), 0.070, 0.0), yellow_line, false)
+	for side in [-5.3, 5.3]:
+		_add_box(roads, Vector3(0.14, 0.02, 48.0), Vector3(side, 0.068, -36.0), white_line, false)
+		_add_box(roads, Vector3(0.14, 0.02, 48.0), Vector3(side, 0.068, 36.0), white_line, false)
+		_add_box(roads, Vector3(48.0, 0.02, 0.14), Vector3(-36.0, 0.070, side), white_line, false)
+		_add_box(roads, Vector3(48.0, 0.02, 0.14), Vector3(36.0, 0.070, side), white_line, false)
 
 	# Zebra Crosswalks at main approaches to Bundaran Simpang 87
 	for side in [-11.5, 11.5]:
@@ -231,25 +271,31 @@ func _build_central_monument() -> void:
 	center.name = "BundaranSimpang87"
 	add_child(center)
 
-	var plaza_mat := MaterialLibrary.get_pbr("plaza", Vector3(0.35, 0.35, 0.35), Color(0.95, 0.90, 0.82), 0.80)
-	var conc_mat := MaterialLibrary.get_pbr("concrete", Vector3(0.3, 0.3, 0.3), Color(0.88, 0.86, 0.82), 0.82)
-	var brick_mat := MaterialLibrary.get_pbr("brick", Vector3(0.4, 0.4, 0.4), Color(0.92, 0.72, 0.60), 0.86)
-	var gold_mat := MaterialLibrary.get_flat(Color(0.96, 0.76, 0.24), 0.28, 0.75)
-	var glow_mat := MaterialLibrary.get_flat(Color(1.0, 0.88, 0.55), 0.2, 0.0, Color(1.0, 0.78, 0.32), 2.2)
+	var plaza_mat := MaterialLibrary.get_pbr("plaza", Vector3(0.35, 0.35, 0.35), Color(0.88, 0.84, 0.78), 0.82)
+	var conc_mat := MaterialLibrary.get_pbr("concrete", Vector3(0.3, 0.3, 0.3), Color(0.82, 0.80, 0.76), 0.84)
+	var brick_mat := MaterialLibrary.get_pbr("brick", Vector3(0.4, 0.4, 0.4), Color(0.86, 0.66, 0.54), 0.86)
+	var gold_mat := MaterialLibrary.get_flat(Color(0.92, 0.72, 0.22), 0.26, 0.78)
+	var glow_mat := MaterialLibrary.get_flat(Color(1.0, 0.86, 0.50), 0.2, 0.0, Color(1.0, 0.74, 0.28), 1.8)
+	var shrub_mat := MaterialLibrary.get_foliage(Color(0.20, 0.44, 0.16))
 
-	# Circular roundabout plaza island (radius 7.8m)
-	_add_cyl(center, 7.8, 8.0, 0.28, Vector3(0.0, 0.14, 0.0), plaza_mat, true, 24)
-	# Stepped monument pedestal
-	_add_box(center, Vector3(4.6, 0.55, 4.6), Vector3(0.0, 0.55, 0.0), conc_mat, true)
-	_add_box(center, Vector3(3.2, 0.70, 3.2), Vector3(0.0, 1.15, 0.0), brick_mat, true)
-	# Iconic tapering obelisk tower ("Tugu Milestone 87")
-	_add_cyl(center, 0.65, 1.15, 9.0, Vector3(0.0, 6.0, 0.0), conc_mat, true, 8)
-	# Decorative gold collar bands
-	_add_cyl(center, 1.05, 1.05, 0.32, Vector3(0.0, 3.2, 0.0), gold_mat, false, 8)
-	_add_cyl(center, 0.82, 0.82, 0.32, Vector3(0.0, 7.2, 0.0), gold_mat, false, 8)
-	# Glowing lantern crown
-	_add_cyl(center, 0.35, 0.70, 1.2, Vector3(0.0, 11.1, 0.0), glow_mat, false, 8)
-	_add_cyl(center, 0.05, 0.50, 1.4, Vector3(0.0, 12.4, 0.0), gold_mat, false, 8)
+	# Circular roundabout plaza island + perimeter stone bollards & flowerbeds
+	_add_cyl(center, 7.8, 8.0, 0.28, Vector3(0.0, 0.14, 0.0), plaza_mat, true, 28)
+	for i in range(12):
+		var a := deg_to_rad(float(i) * 30.0)
+		_add_cyl(center, 0.14, 0.17, 0.68, Vector3(cos(a) * 7.2, 0.60, sin(a) * 7.2), conc_mat, true, 8)
+	for a_deg in [45.0, 135.0, 225.0, 315.0]:
+		var a := deg_to_rad(a_deg)
+		_add_cyl(center, 1.0, 1.1, 0.42, Vector3(cos(a) * 4.9, 0.49, sin(a) * 4.9), brick_mat, true, 10)
+		_add_cyl(center, 0.9, 0.7, 0.48, Vector3(cos(a) * 4.9, 0.88, sin(a) * 4.9), shrub_mat, false, 8)
+
+	# Stepped monument pedestal + tapering obelisk ("Tugu Milestone 87")
+	_add_box(center, Vector3(4.8, 0.55, 4.8), Vector3(0.0, 0.55, 0.0), conc_mat, true)
+	_add_box(center, Vector3(3.4, 0.72, 3.4), Vector3(0.0, 1.16, 0.0), brick_mat, true)
+	_add_cyl(center, 0.62, 1.15, 9.0, Vector3(0.0, 6.0, 0.0), conc_mat, true, 8)
+	_add_cyl(center, 1.08, 1.08, 0.32, Vector3(0.0, 3.2, 0.0), gold_mat, false, 8)
+	_add_cyl(center, 0.84, 0.84, 0.32, Vector3(0.0, 7.2, 0.0), gold_mat, false, 8)
+	_add_cyl(center, 0.36, 0.70, 1.2, Vector3(0.0, 11.1, 0.0), glow_mat, false, 8)
+	_add_cyl(center, 0.05, 0.52, 1.4, Vector3(0.0, 12.4, 0.0), gold_mat, false, 8)
 
 	# Inspectable historical plaque at the base of Tugu Milestone 87
 	var plaque := InspectInteractable.new()
@@ -263,31 +309,27 @@ func _build_central_monument() -> void:
 	_add_box(plaque, Vector3(0.9, 1.1, 0.18), Vector3(0.0, 0.55, 0.0), gold_mat, true)
 
 # ============================================================================
-# 2. KAMPUNG MELATI (NW RESIDENTIAL DISTRICT: X in [-58, -10], Z in [-58, -10])
+# 2. KAMPUNG MELATI (NW RESIDENTIAL DISTRICT)
 # ============================================================================
 func _build_kampung_melati_nw() -> void:
 	var nw := Node3D.new()
 	nw.name = "KampungMelati_NW"
 	add_child(nw)
 
-	var grass_mat := MaterialLibrary.get_pbr("grass", Vector3(0.15, 0.15, 0.15), Color(0.84, 0.90, 0.78), 0.92)
-	var gravel_mat := MaterialLibrary.get_pbr("gravel", Vector3(0.3, 0.3, 0.3), Color(0.85, 0.82, 0.78), 0.92)
-	var wall_fence := MaterialLibrary.get_pbr("brick", Vector3(0.4, 0.4, 0.4), Color(0.88, 0.78, 0.70), 0.88)
+	var grass_mat := MaterialLibrary.get_pbr("grass", Vector3(0.15, 0.15, 0.15), Color(0.76, 0.84, 0.70), 0.92)
+	var gravel_mat := MaterialLibrary.get_pbr("gravel", Vector3(0.3, 0.3, 0.3), Color(0.78, 0.76, 0.72), 0.92)
+	var wall_fence := MaterialLibrary.get_pbr("brick", Vector3(0.4, 0.4, 0.4), Color(0.84, 0.74, 0.66), 0.88)
 
-	# Inner residential lawns
 	_add_box(nw, Vector3(46.0, 0.04, 46.0), Vector3(-33.0, 0.17, -33.0), grass_mat, false)
 
-	# RyuDX's Safehouse (with real openable wooden front door!)
 	_build_indonesian_house(nw, Vector3(-21.0, 0.18, -21.0), Vector3(11.0, 4.2, 9.0),
-		Color(0.95, 0.90, 0.80), 0.0, true, "RyuDX's House Door")
+		Color(0.92, 0.86, 0.76), 0.0, true, "RyuDX's House Door")
+	_build_indonesian_house(nw, Vector3(-42.0, 0.18, -21.0), Vector3(10.0, 3.9, 8.5),
+		Color(0.78, 0.86, 0.80), 0.0, false)
+	_build_indonesian_house(nw, Vector3(-22.0, 0.18, -42.0), Vector3(12.0, 4.5, 9.5),
+		Color(0.90, 0.80, 0.72), 180.0, false)
 
-	# Neighboring Kampung houses (varied footprints, colors, orientations)
-	_build_indonesian_house(nw, Vector3(-42.0, 0.18, -21.0), Vector3(10.0, 3.8, 8.5),
-		Color(0.82, 0.90, 0.84), 0.0, false)
-	_build_indonesian_house(nw, Vector3(-22.0, 0.18, -42.0), Vector3(12.0, 4.6, 9.5),
-		Color(0.94, 0.84, 0.76), 180.0, false)
-
-	# Empty gravel lot in NW corner (with low brick perimeter fence + Kang Tono working)
+	# Empty gravel lot with brick perimeter wall & pillar caps
 	_add_box(nw, Vector3(16.0, 0.06, 15.0), Vector3(-44.0, 0.19, -43.0), gravel_mat, false)
 	_add_box(nw, Vector3(16.0, 1.3, 0.35), Vector3(-44.0, 0.83, -50.5), wall_fence, true)
 	_add_box(nw, Vector3(0.35, 1.3, 15.0), Vector3(-52.0, 0.83, -43.0), wall_fence, true)
@@ -299,39 +341,51 @@ func _build_indonesian_house(parent: Node3D, pos: Vector3, size: Vector3, wall_t
 	h.rotation_degrees.y = rot_y_deg
 	parent.add_child(h)
 
-	var plaster := MaterialLibrary.get_pbr("plaster", Vector3(0.35, 0.35, 0.35), wall_tint, 0.85)
-	var roof_mat := MaterialLibrary.get_pbr("roof_tile", Vector3(0.45, 0.45, 0.45), Color(0.92, 0.62, 0.48), 0.80)
-	var wood_mat := MaterialLibrary.get_pbr("wood", Vector3(0.5, 0.5, 0.5), Color(0.68, 0.50, 0.36), 0.72)
-	var glass_mat := MaterialLibrary.get_flat(Color(0.18, 0.28, 0.36), 0.18, 0.35)
-	var conc_mat := MaterialLibrary.get_pbr("concrete", Vector3(0.35, 0.35, 0.35), Color(0.86, 0.84, 0.80), 0.86)
+	var plaster := MaterialLibrary.get_pbr("plaster", Vector3(0.35, 0.35, 0.35), wall_tint, 0.86)
+	var trim_mat := MaterialLibrary.get_pbr("concrete", Vector3(0.4, 0.4, 0.4), Color(0.86, 0.84, 0.80), 0.82)
+	var roof_mat := MaterialLibrary.get_pbr("roof_tile", Vector3(0.45, 0.45, 0.45), Color(0.86, 0.56, 0.42), 0.80)
+	var wood_mat := MaterialLibrary.get_pbr("wood", Vector3(0.5, 0.5, 0.5), Color(0.58, 0.42, 0.28), 0.72)
+	var glass_mat := MaterialLibrary.get_flat(Color(0.14, 0.24, 0.34), 0.14, 0.40)
+	var tile_floor := MaterialLibrary.get_pbr("tiles", Vector3(0.6, 0.6, 0.6), Color(0.88, 0.86, 0.82), 0.55)
+	var ac_mat := MaterialLibrary.get_flat(Color(0.84, 0.85, 0.84), 0.55, 0.2)
 
-	# Raised veranda porch (teras)
-	_add_box(h, Vector3(size.x + 1.2, 0.30, size.z + 2.4), Vector3(0.0, 0.15, 0.6), conc_mat, true)
-	# Main house walls
-	_add_box(h, size, Vector3(0.0, 0.30 + size.y * 0.5, 0.0), plaster, true)
-	# Pitched Indonesian genteng roof (hip/gable approximation using stepped prism)
+	# Raised tiled veranda + front entrance steps
+	_add_box(h, Vector3(size.x + 1.4, 0.32, size.z + 2.8), Vector3(0.0, 0.16, 0.7), tile_floor, true)
+	_add_box(h, Vector3(2.4, 0.16, 0.8), Vector3(0.0, 0.08, size.z * 0.5 + 2.3), trim_mat, true)
+	# Foundation plinth & main house volume
+	_add_box(h, Vector3(size.x + 0.25, 0.45, size.z + 0.25), Vector3(0.0, 0.50, 0.0), trim_mat, false)
+	_add_box(h, size, Vector3(0.0, 0.32 + size.y * 0.5, 0.0), plaster, true)
+	# Overhanging roof eave soffit & wooden fascia trim
+	_add_box(h, Vector3(size.x + 2.0, 0.16, size.z + 3.2), Vector3(0.0, 0.32 + size.y + 0.06, 0.45), wood_mat, false)
 	var roof_mi := MeshInstance3D.new()
 	var prism := PrismMesh.new()
-	prism.size = Vector3(size.x + 1.8, 2.2, size.z + 2.6)
+	prism.size = Vector3(size.x + 2.1, 2.35, size.z + 3.3)
 	roof_mi.mesh = prism
 	roof_mi.material_override = roof_mat
-	roof_mi.position = Vector3(0.0, 0.30 + size.y + 1.1, 0.3)
+	roof_mi.position = Vector3(0.0, 0.32 + size.y + 1.24, 0.45)
 	h.add_child(roof_mi)
 
-	# Veranda pillars
-	for px in [-size.x * 0.44, size.x * 0.44]:
-		_add_box(h, Vector3(0.28, size.y, 0.28), Vector3(px, 0.30 + size.y * 0.5, size.z * 0.5 + 1.4), conc_mat, true)
+	# Veranda columns with stone bases + low porch railing wall
+	for px in [-size.x * 0.45, size.x * 0.45]:
+		_add_box(h, Vector3(0.30, size.y, 0.30), Vector3(px, 0.32 + size.y * 0.5, size.z * 0.5 + 1.65), trim_mat, true)
+		_add_box(h, Vector3(0.42, 0.55, 0.42), Vector3(px, 0.60, size.z * 0.5 + 1.65), MaterialLibrary.get_pbr("brick"), false)
 
-	# Front windows
-	for wx in [-size.x * 0.28, size.x * 0.28]:
-		_add_box(h, Vector3(1.5, 1.3, 0.12), Vector3(wx, 2.1, size.z * 0.5 + 0.06), glass_mat, false)
-		_add_box(h, Vector3(1.68, 0.14, 0.22), Vector3(wx, 1.42, size.z * 0.5 + 0.10), wood_mat, false)
+	# Framed multi-pane windows with wooden shutters & sills
+	for wx in [-size.x * 0.29, size.x * 0.29]:
+		_add_box(h, Vector3(1.62, 1.42, 0.16), Vector3(wx, 2.15, size.z * 0.5 + 0.06), wood_mat, false)
+		_add_box(h, Vector3(1.42, 1.22, 0.18), Vector3(wx, 2.15, size.z * 0.5 + 0.07), glass_mat, false)
+		_add_box(h, Vector3(0.08, 1.24, 0.20), Vector3(wx, 2.15, size.z * 0.5 + 0.08), wood_mat, false)
+		_add_box(h, Vector3(1.78, 0.14, 0.28), Vector3(wx, 1.40, size.z * 0.5 + 0.12), trim_mat, false)
 
-	# Door (either real openable hinged door or static)
+	# Outdoor AC unit mounted on side wall
+	_add_box(h, Vector3(0.38, 0.62, 0.82), Vector3(size.x * 0.5 + 0.20, 2.6, 0.8), ac_mat, false)
+
+	# Door frame + openable door or static framed door
+	_add_box(h, Vector3(1.30, 2.42, 0.18), Vector3(0.0, 1.53, size.z * 0.5 + 0.05), wood_mat, false)
 	if with_openable_door:
-		_add_openable_door(h, Vector3(-0.55, 0.30, size.z * 0.5 + 0.12), wood_mat, door_label)
+		_add_openable_door(h, Vector3(-0.55, 0.32, size.z * 0.5 + 0.14), wood_mat, door_label)
 	else:
-		_add_box(h, Vector3(1.1, 2.25, 0.12), Vector3(0.0, 1.42, size.z * 0.5 + 0.06), wood_mat, false)
+		_add_box(h, Vector3(1.10, 2.25, 0.12), Vector3(0.0, 1.44, size.z * 0.5 + 0.08), wood_mat, false)
 
 func _add_openable_door(parent: Node3D, hinge_pos: Vector3, mat: Material, label: String) -> void:
 	var frame := Node3D.new()
@@ -342,10 +396,9 @@ func _add_openable_door(parent: Node3D, hinge_pos: Vector3, mat: Material, label
 	hinge.name = "DoorHinge"
 	frame.add_child(hinge)
 
-	# Door panel offset +0.55m from hinge so it swings naturally around the edge
 	_add_box(hinge, Vector3(1.10, 2.25, 0.10), Vector3(0.55, 1.125, 0.0), mat, true)
-	var handle_mat := MaterialLibrary.get_flat(Color(0.85, 0.72, 0.28), 0.25, 0.8)
-	_add_box(hinge, Vector3(0.14, 0.06, 0.16), Vector3(0.95, 1.05, 0.06), handle_mat, false)
+	var handle_mat := MaterialLibrary.get_flat(Color(0.86, 0.72, 0.26), 0.25, 0.82)
+	_add_box(hinge, Vector3(0.14, 0.06, 0.18), Vector3(0.95, 1.05, 0.06), handle_mat, false)
 
 	var inter := DoorInteractable.new()
 	inter.name = "DoorInteractable"
@@ -356,24 +409,23 @@ func _add_openable_door(parent: Node3D, hinge_pos: Vector3, mat: Material, label
 	inter.setup_door(hinge, label)
 
 # ============================================================================
-# 3. PASAR & RUKO SELATAN (SW COMMERCIAL BLOCK: X in [-58, -10], Z in [10, 58])
+# 3. PASAR & RUKO SELATAN (SW COMMERCIAL BLOCK)
 # ============================================================================
 func _build_pasar_ruko_sw() -> void:
 	var sw := Node3D.new()
 	sw.name = "PasarRuko_SW"
 	add_child(sw)
 
-	# Row of 3 Indonesian 2-story Ruko shophouses along Jl. Merdeka Barat
-	_build_ruko(sw, Vector3(-19.0, 0.16, 22.0), Color(0.94, 0.88, 0.74), Color(0.76, 0.22, 0.18),
+	_build_ruko(sw, Vector3(-19.0, 0.16, 22.0), Color(0.90, 0.84, 0.72), Color(0.72, 0.20, 0.16),
 		"WARUNG KOPI NUSANTARA", true)
-	_build_ruko(sw, Vector3(-31.0, 0.16, 22.0), Color(0.84, 0.90, 0.92), Color(0.16, 0.45, 0.62),
+	_build_ruko(sw, Vector3(-31.0, 0.16, 22.0), Color(0.80, 0.86, 0.88), Color(0.14, 0.42, 0.58),
 		"TOKO KELONTONG 87", false)
-	_build_ruko(sw, Vector3(-43.0, 0.16, 22.0), Color(0.92, 0.84, 0.78), Color(0.20, 0.52, 0.30),
+	_build_ruko(sw, Vector3(-43.0, 0.16, 22.0), Color(0.88, 0.80, 0.74), Color(0.18, 0.48, 0.28),
 		"APOTEK SELATAN", false)
 
-	# Small covered market stall / street food cart in SW inner courtyard
-	var zinc := MaterialLibrary.get_pbr("roof_zinc", Vector3(0.5, 0.5, 0.5), Color(0.84, 0.86, 0.88), 0.65, 0.35)
-	var wood := MaterialLibrary.get_pbr("wood", Vector3(0.5, 0.5, 0.5), Color(0.72, 0.54, 0.38), 0.75)
+	# Street food stall (gerobak / warung tenda)
+	var zinc := MaterialLibrary.get_pbr("roof_zinc", Vector3(0.5, 0.5, 0.5), Color(0.78, 0.80, 0.84), 0.62, 0.38)
+	var wood := MaterialLibrary.get_pbr("wood", Vector3(0.5, 0.5, 0.5), Color(0.64, 0.46, 0.30), 0.75)
 	var stall := Node3D.new()
 	stall.position = Vector3(-28.0, 0.16, 42.0)
 	sw.add_child(stall)
@@ -396,64 +448,78 @@ func _build_ruko(parent: Node3D, pos: Vector3, wall_tint: Color, awning_color: C
 	r.position = pos
 	parent.add_child(r)
 
-	var plaster := MaterialLibrary.get_pbr("plaster", Vector3(0.3, 0.3, 0.3), wall_tint, 0.84)
-	var tile := MaterialLibrary.get_pbr("tiles", Vector3(0.5, 0.5, 0.5), Color(0.95, 0.94, 0.90), 0.55)
-	var zinc := MaterialLibrary.get_pbr("roof_zinc", Vector3(0.4, 0.4, 0.4), Color(0.76, 0.78, 0.82), 0.65, 0.30)
+	var plaster := MaterialLibrary.get_pbr("plaster", Vector3(0.3, 0.3, 0.3), wall_tint, 0.85)
+	var tile := MaterialLibrary.get_pbr("tiles", Vector3(0.5, 0.5, 0.5), Color(0.90, 0.89, 0.85), 0.55)
+	var zinc := MaterialLibrary.get_pbr("roof_zinc", Vector3(0.4, 0.4, 0.4), Color(0.72, 0.75, 0.80), 0.62, 0.34)
+	var metal := MaterialLibrary.get_pbr("metal", Vector3(0.5, 0.5, 0.5), Color(0.38, 0.42, 0.46), 0.48, 0.65)
 	var awning := MaterialLibrary.get_flat(awning_color, 0.72)
-	var glass := MaterialLibrary.get_flat(Color(0.16, 0.26, 0.34), 0.15, 0.35)
-	var wood := MaterialLibrary.get_pbr("wood", Vector3(0.5, 0.5, 0.5), Color(0.62, 0.44, 0.30), 0.72)
+	var glass := MaterialLibrary.get_flat(Color(0.14, 0.24, 0.32), 0.14, 0.38)
+	var wood := MaterialLibrary.get_pbr("wood", Vector3(0.5, 0.5, 0.5), Color(0.58, 0.40, 0.26), 0.72)
+	var tank_mat := MaterialLibrary.get_flat(Color(0.86, 0.44, 0.12), 0.45)
 
-	# 2-story shophouse volume (10.5m wide x 7.6m tall x 11m deep)
-	_add_box(r, Vector3(10.5, 7.6, 11.0), Vector3(0.0, 3.8, 0.0), plaster, true)
-	# Flat corrugated roof parapet
-	_add_box(r, Vector3(10.9, 0.45, 11.4), Vector3(0.0, 7.8, 0.0), zinc, true)
-	# Ground floor tiled shopfront accent
-	_add_box(r, Vector3(10.2, 3.2, 0.15), Vector3(0.0, 1.6, -5.52), tile, false)
-	# Colored shop awning facing north (-Z toward Jl. Merdeka)
-	_add_box(r, Vector3(10.4, 0.25, 2.6), Vector3(0.0, 3.35, -6.7), awning, true)
-	# Upstairs windows
-	for wx in [-3.0, 0.0, 3.0]:
-		_add_box(r, Vector3(1.8, 1.6, 0.12), Vector3(wx, 5.4, -5.54), glass, false)
-	# 3D signboard text
+	# Ground-floor recessed shopfront + 2nd-story cantilevered overhang
+	_add_box(r, Vector3(10.5, 3.6, 9.6), Vector3(0.0, 1.8, 0.7), plaster, true)
+	_add_box(r, Vector3(10.6, 4.2, 11.2), Vector3(0.0, 5.7, 0.0), plaster, true)
+	# Colonnade pillars along front emperan
+	for px in [-4.9, 4.9]:
+		_add_box(r, Vector3(0.45, 3.6, 0.45), Vector3(px, 1.8, -5.2), tile, true)
+	# Ribbed rolling shutter / shopfront facade + tiled trim
+	_add_box(r, Vector3(9.4, 3.2, 0.14), Vector3(0.0, 1.6, -4.15), zinc, false)
+	# Angled colored awning
+	var awn := _add_box(r, Vector3(10.4, 0.18, 2.4), Vector3(0.0, 3.45, -6.4), awning, false)
+	awn.rotation_degrees.x = -12.0
+	# 2nd floor balcony slab + metal railing
+	_add_box(r, Vector3(10.6, 0.22, 1.3), Vector3(0.0, 3.75, -6.1), tile, false)
+	_add_box(r, Vector3(10.4, 0.08, 0.08), Vector3(0.0, 4.65, -6.65), metal, false)
+	for rx in [-4.8, -2.4, 0.0, 2.4, 4.8]:
+		_add_box(r, Vector3(0.07, 0.90, 0.07), Vector3(rx, 4.22, -6.65), metal, false)
+	# Upstairs framed windows
+	for wx in [-3.1, 0.0, 3.1]:
+		_add_box(r, Vector3(2.0, 1.8, 0.16), Vector3(wx, 5.7, -5.62), metal, false)
+		_add_box(r, Vector3(1.8, 1.6, 0.18), Vector3(wx, 5.7, -5.64), glass, false)
+	# Parapet roof + Indonesian rooftop orange water tank (toren air)
+	_add_box(r, Vector3(10.9, 0.55, 11.4), Vector3(0.0, 8.05, 0.0), zinc, true)
+	_add_cyl(r, 0.58, 0.62, 1.35, Vector3(3.4, 8.95, 2.8), tank_mat, false, 10)
+
+	# 3D signboard mounted cleanly on balcony front fascia
+	_add_box(r, Vector3(7.6, 0.92, 0.14), Vector3(0.0, 4.18, -6.76), awning, false)
 	var lbl := Label3D.new()
 	lbl.text = sign_text
-	lbl.font_size = 42
-	lbl.pixel_size = 0.014
-	lbl.modulate = Color(1.0, 0.96, 0.84)
+	lbl.font_size = 40
+	lbl.pixel_size = 0.013
+	lbl.modulate = Color(1.0, 0.96, 0.86)
 	lbl.outline_size = 8
-	lbl.position = Vector3(0.0, 3.95, -5.65)
+	lbl.position = Vector3(0.0, 4.18, -6.88)
 	lbl.rotation_degrees.y = 180.0
 	r.add_child(lbl)
 
 	if with_openable_door:
 		var door_holder := Node3D.new()
-		door_holder.position = Vector3(0.55, 0.0, -5.62)
+		door_holder.position = Vector3(0.55, 0.0, -4.28)
 		door_holder.rotation_degrees.y = 180.0
 		r.add_child(door_holder)
 		_add_openable_door(door_holder, Vector3.ZERO, wood, "Warung Kopi Door")
 
 # ============================================================================
-# 4. BENGKEL MOTOR JAYA & PARKING AREA (SE BLOCK: X in [10, 58], Z in [10, 58])
+# 4. BENGKEL MOTOR JAYA & SCULPTED SURYA 87 SEDAN (SE BLOCK)
 # ============================================================================
 func _build_bengkel_commercial_se() -> void:
 	var se := Node3D.new()
 	se.name = "BengkelCommercial_SE"
 	add_child(se)
 
-	var conc_worn := MaterialLibrary.get_pbr("concrete_worn", Vector3(0.25, 0.25, 0.25), Color(0.76, 0.75, 0.72), 0.90)
-	var zinc := MaterialLibrary.get_pbr("roof_zinc", Vector3(0.45, 0.45, 0.45), Color(0.72, 0.76, 0.80), 0.60, 0.38)
-	var metal := MaterialLibrary.get_pbr("metal", Vector3(0.5, 0.5, 0.5), Color(0.55, 0.58, 0.62), 0.45, 0.65)
-	var paint_blue := MaterialLibrary.get_flat(Color(0.14, 0.34, 0.56), 0.72)
+	var conc_worn := MaterialLibrary.get_pbr("concrete_worn", Vector3(0.25, 0.25, 0.25), Color(0.72, 0.71, 0.68), 0.90)
+	var zinc := MaterialLibrary.get_pbr("roof_zinc", Vector3(0.45, 0.45, 0.45), Color(0.68, 0.72, 0.76), 0.60, 0.38)
+	var metal := MaterialLibrary.get_pbr("metal", Vector3(0.5, 0.5, 0.5), Color(0.48, 0.52, 0.56), 0.45, 0.68)
+	var paint_blue := MaterialLibrary.get_flat(Color(0.14, 0.32, 0.52), 0.74)
 
-	# Paved workshop apron & parking lot
 	_add_box(se, Vector3(44.0, 0.05, 44.0), Vector3(33.0, 0.17, 33.0), conc_worn, false)
 
-	# Bengkel Motor Jaya garage structure
-	_add_box(se, Vector3(14.0, 4.6, 10.0), Vector3(28.0, 2.46, 26.0), paint_blue, true)
-	_add_box(se, Vector3(15.2, 0.35, 13.0), Vector3(28.0, 4.92, 24.8), zinc, true)
-	# Workshop steel pillars
-	for px in [21.5, 34.5]:
-		_add_box(se, Vector3(0.32, 4.6, 0.32), Vector3(px, 2.46, 18.8), metal, true)
+	# Bengkel workshop structure with open front bay
+	_add_box(se, Vector3(14.0, 4.6, 9.0), Vector3(28.0, 2.46, 26.5), paint_blue, true)
+	_add_box(se, Vector3(15.4, 0.35, 13.5), Vector3(28.0, 4.92, 24.8), zinc, true)
+	for px in [21.2, 28.0, 34.8]:
+		_add_box(se, Vector3(0.32, 4.6, 0.32), Vector3(px, 2.46, 18.6), metal, true)
 
 	var lbl := Label3D.new()
 	lbl.text = "BENGKEL MOTOR JAYA"
@@ -461,11 +527,10 @@ func _build_bengkel_commercial_se() -> void:
 	lbl.pixel_size = 0.015
 	lbl.modulate = Color(1.0, 0.86, 0.32)
 	lbl.outline_size = 10
-	lbl.position = Vector3(28.0, 4.35, 18.4)
+	lbl.position = Vector3(28.0, 4.35, 18.3)
 	lbl.rotation_degrees.y = 180.0
 	se.add_child(lbl)
 
-	# Inspectable mechanic workbench
 	var bench := InspectInteractable.new()
 	bench.position = Vector3(23.0, 0.20, 19.5)
 	bench.display_name = "Mechanic Toolbench"
@@ -473,13 +538,11 @@ func _build_bengkel_commercial_se() -> void:
 	se.add_child(bench)
 	_add_box(bench, Vector3(2.2, 0.95, 0.9), Vector3(0.0, 0.475, 0.0), metal, true)
 
-	# Parking bay stripes
-	var white := MaterialLibrary.get_flat(Color(0.92, 0.92, 0.90), 0.70)
+	var white := MaterialLibrary.get_flat(Color(0.88, 0.88, 0.86), 0.72)
 	for px in [16.0, 20.0, 24.0, 28.0]:
 		_add_box(se, Vector3(0.14, 0.02, 5.2), Vector3(px, 0.20, 44.0), white, false)
 
-	# Interactive parked compact sedan ("Surya 87") outside Bengkel Jaya
-	_build_parked_sedan(se, Vector3(18.0, 0.20, 17.5), 18.0)
+	_build_parked_sedan(se, Vector3(18.0, 0.19, 17.5), 18.0)
 
 func _build_parked_sedan(parent: Node3D, pos: Vector3, rot_y_deg: float) -> void:
 	var car := VehicleInteractable.new()
@@ -489,85 +552,67 @@ func _build_parked_sedan(parent: Node3D, pos: Vector3, rot_y_deg: float) -> void
 	car.rotation_degrees.y = rot_y_deg
 	parent.add_child(car)
 
-	var body_mat := MaterialLibrary.get_flat(Color(0.68, 0.18, 0.14), 0.28, 0.45)
-	var cabin_mat := MaterialLibrary.get_flat(Color(0.14, 0.20, 0.26), 0.12, 0.30)
-	var wheel_mat := MaterialLibrary.get_flat(Color(0.12, 0.12, 0.13), 0.85, 0.05)
-	var chrome := MaterialLibrary.get_flat(Color(0.84, 0.86, 0.88), 0.22, 0.85)
-	var head_glow := MaterialLibrary.get_flat(Color(1.0, 0.94, 0.72), 0.2, 0.0, Color(1.0, 0.92, 0.65), 1.4)
-	var tail_glow := MaterialLibrary.get_flat(Color(0.95, 0.16, 0.12), 0.2, 0.0, Color(0.95, 0.12, 0.10), 1.2)
+	if ResourceLoader.exists(PROP_SEDAN):
+		var packed := load(PROP_SEDAN) as PackedScene
+		if packed:
+			var inst := packed.instantiate()
+			inst.name = "SedanModel"
+			car.add_child(inst)
 
-	# Lower chassis (collision on layer 5 = vehicle = bitmask 16)
-	_add_box(car, Vector3(1.82, 0.68, 4.25), Vector3(0.0, 0.66, 0.0), body_mat, true, 0.0, 16)
-	# Upper greenhouse cabin
-	_add_box(car, Vector3(1.56, 0.58, 2.15), Vector3(0.0, 1.26, -0.15), cabin_mat, true, 0.0, 16)
-	# Roof cap
-	_add_box(car, Vector3(1.52, 0.08, 1.90), Vector3(0.0, 1.56, -0.15), body_mat, false)
-	# Bumpers & lights
-	_add_box(car, Vector3(1.86, 0.22, 0.20), Vector3(0.0, 0.42, 2.14), chrome, false)
-	_add_box(car, Vector3(1.86, 0.22, 0.20), Vector3(0.0, 0.42, -2.14), chrome, false)
-	for lx in [-0.62, 0.62]:
-		_add_box(car, Vector3(0.36, 0.18, 0.08), Vector3(lx, 0.72, 2.12), head_glow, false)
-		_add_box(car, Vector3(0.38, 0.16, 0.08), Vector3(lx, 0.72, -2.12), tail_glow, false)
+	# Clean solid collision box on layer 5 (vehicle = bitmask 16)
+	var body := StaticBody3D.new()
+	body.collision_layer = 16
+	body.collision_mask = 0
+	var col := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.86, 1.38, 4.30)
+	col.shape = box
+	col.position = Vector3(0.0, 0.76, 0.0)
+	body.add_child(col)
+	car.add_child(body)
 
-	# 4 Wheels
-	for wx in [-0.88, 0.88]:
-		for wz in [-1.30, 1.30]:
-			var w := MeshInstance3D.new()
-			var cm := CylinderMesh.new()
-			cm.top_radius = 0.34
-			cm.bottom_radius = 0.34
-			cm.height = 0.24
-			cm.radial_segments = 14
-			w.mesh = cm
-			w.material_override = wheel_mat
-			w.position = Vector3(wx, 0.34, wz)
-			w.rotation_degrees.z = 90.0
-			car.add_child(w)
-
-	# Seat & exit markers
+	# Indonesian Right-Hand Drive seat aligned inside cabin below 1.44m roof
 	var seat := Node3D.new()
-	seat.position = Vector3(0.38, 0.52, 0.05) # Right-hand drive (Indonesian standard!)
+	seat.position = Vector3(-0.38, 0.04, 0.05)
 	car.add_child(seat)
 	car.seat_marker = seat
 
 	var exit_m := Node3D.new()
-	exit_m.position = Vector3(1.85, 0.05, 0.05)
+	exit_m.position = Vector3(-1.80, 0.05, 0.05)
 	car.add_child(exit_m)
 	car.exit_marker = exit_m
 
 # ============================================================================
-# 5. TAMAN KOTA & KANTOR TIMUR (NE BLOCK: X in [10, 58], Z in [-58, -10])
+# 5. TAMAN KOTA & KANTOR TIMUR (NE BLOCK)
 # ============================================================================
 func _build_taman_kota_offices_ne() -> void:
 	var ne := Node3D.new()
 	ne.name = "TamanKotaOffices_NE"
 	add_child(ne)
 
-	var grass := MaterialLibrary.get_pbr("grass", Vector3(0.15, 0.15, 0.15), Color(0.84, 0.92, 0.78), 0.90)
-	var plaza := MaterialLibrary.get_pbr("plaza", Vector3(0.35, 0.35, 0.35), Color(0.92, 0.88, 0.82), 0.82)
-	var office_mat := MaterialLibrary.get_pbr("facade_office", Vector3(0.16, 0.16, 0.16), Color(0.95, 0.93, 0.90), 0.55)
-	var tower_mat := MaterialLibrary.get_pbr("facade_tower", Vector3(0.14, 0.14, 0.14), Color(0.92, 0.94, 0.96), 0.45, 0.20)
-	var conc := MaterialLibrary.get_pbr("concrete", Vector3(0.3, 0.3, 0.3), Color(0.86, 0.85, 0.82), 0.84)
-	var wood := MaterialLibrary.get_pbr("wood", Vector3(0.5, 0.5, 0.5), Color(0.68, 0.48, 0.34), 0.72)
+	var grass := MaterialLibrary.get_pbr("grass", Vector3(0.15, 0.15, 0.15), Color(0.76, 0.84, 0.70), 0.90)
+	var plaza := MaterialLibrary.get_pbr("plaza", Vector3(0.35, 0.35, 0.35), Color(0.88, 0.84, 0.78), 0.82)
+	var office_mat := MaterialLibrary.get_pbr("facade_office", Vector3(0.16, 0.16, 0.16), Color(0.90, 0.88, 0.84), 0.55)
+	var tower_mat := MaterialLibrary.get_pbr("facade_tower", Vector3(0.14, 0.14, 0.14), Color(0.86, 0.88, 0.92), 0.45, 0.22)
+	var conc := MaterialLibrary.get_pbr("concrete", Vector3(0.3, 0.3, 0.3), Color(0.80, 0.79, 0.76), 0.84)
+	var wood := MaterialLibrary.get_pbr("wood", Vector3(0.5, 0.5, 0.5), Color(0.62, 0.44, 0.30), 0.72)
+	var metal := MaterialLibrary.get_pbr("metal", Vector3(0.5, 0.5, 0.5), Color(0.42, 0.45, 0.48), 0.48, 0.65)
 
-	# Taman Kota Public Park (West half of NE block)
+	# Taman Kota Public Park
 	_add_box(ne, Vector3(24.0, 0.05, 42.0), Vector3(24.0, 0.17, -33.0), grass, false)
-	# Cross-shaped paved park walkways
 	_add_box(ne, Vector3(4.0, 0.06, 42.0), Vector3(24.0, 0.18, -33.0), plaza, false)
 	_add_box(ne, Vector3(24.0, 0.06, 4.0), Vector3(24.0, 0.18, -33.0), plaza, false)
-	# Park gazebo in center
+	# Park gazebo
 	_add_cyl(ne, 3.6, 3.8, 0.32, Vector3(24.0, 0.32, -33.0), plaza, true, 8)
 	_add_cyl(ne, 0.2, 4.2, 1.8, Vector3(24.0, 4.3, -33.0), MaterialLibrary.get_pbr("roof_tile"), false, 8)
 	for ang in [0, 60, 120, 180, 240, 300]:
 		var r := deg_to_rad(float(ang))
 		_add_cyl(ne, 0.12, 0.12, 3.0, Vector3(24.0 + cos(r) * 3.1, 1.98, -33.0 + sin(r) * 3.1), wood, true, 6)
 
-	# Park benches
 	for bz in [-22.0, -44.0]:
 		_add_box(ne, Vector3(2.2, 0.48, 0.65), Vector3(19.5, 0.42, bz), wood, true)
 		_add_box(ne, Vector3(2.2, 0.55, 0.12), Vector3(19.5, 0.82, bz - 0.28), wood, false)
 
-	# Inspectable District Notice Board at Park Entrance
 	var board := InspectInteractable.new()
 	board.position = Vector3(15.0, 0.18, -14.5)
 	board.display_name = "Simpang 87 District Map Board"
@@ -579,31 +624,54 @@ func _build_taman_kota_offices_ne() -> void:
 	_add_box(board, Vector3(0.12, 1.6, 0.12), Vector3(-0.8, 0.8, 0.0), conc, true)
 	_add_box(board, Vector3(0.12, 1.6, 0.12), Vector3(0.8, 0.8, 0.0), conc, true)
 
-	# Mid-rise Commercial Office Buildings (East half of NE block)
+	# Stepped Mid-Rise Office Building 1 (with floor ledges, entrance canopy & rooftop HVAC)
 	_add_box(ne, Vector3(14.0, 16.0, 16.0), Vector3(47.0, 8.16, -22.0), office_mat, true)
-	_add_box(ne, Vector3(14.4, 0.6, 16.4), Vector3(47.0, 16.46, -22.0), conc, false)
+	for fy in [4.2, 8.2, 12.2, 16.3]:
+		_add_box(ne, Vector3(14.6, 0.38, 16.6), Vector3(47.0, fy, -22.0), conc, false)
+	_add_box(ne, Vector3(3.4, 0.28, 6.2), Vector3(38.6, 3.6, -22.0), metal, false) # Entrance canopy
+	_add_box(ne, Vector3(4.2, 1.6, 5.2), Vector3(47.0, 17.2, -22.0), metal, false) # Rooftop HVAC
 
-	_add_box(ne, Vector3(15.0, 24.0, 16.0), Vector3(47.0, 12.16, -44.0), tower_mat, true)
-	_add_box(ne, Vector3(15.4, 0.8, 16.4), Vector3(47.0, 24.56, -44.0), conc, false)
+	# Stepped Mid-Rise Office Tower 2 (podium + upper setback + floor bands)
+	_add_box(ne, Vector3(15.2, 6.0, 16.4), Vector3(47.0, 3.16, -44.0), conc, true)
+	_add_box(ne, Vector3(13.6, 18.0, 14.4), Vector3(47.0, 15.16, -44.0), tower_mat, true)
+	for fy in [6.3, 12.2, 18.2, 24.3]:
+		_add_box(ne, Vector3(14.2, 0.42, 15.0), Vector3(47.0, fy, -44.0), conc, false)
+	_add_box(ne, Vector3(5.0, 2.2, 5.0), Vector3(47.0, 25.5, -44.0), metal, false)
 
 # ============================================================================
-# STREET FURNITURE, TREES & TROPICAL PALMS
+# STREET FURNITURE, BUS STOP & SCULPTED 3D VEGETATION
 # ============================================================================
 func _build_street_furniture_and_trees() -> void:
 	var props := Node3D.new()
 	props.name = "StreetPropsAndVegetation"
 	add_child(props)
 
-	var pole_mat := MaterialLibrary.get_pbr("metal", Vector3(0.5, 0.5, 0.5), Color(0.45, 0.48, 0.52), 0.5, 0.7)
-	var lamp_glow := MaterialLibrary.get_flat(Color(1.0, 0.90, 0.62), 0.2, 0.0, Color(1.0, 0.84, 0.48), 2.0)
-	var red_sign := MaterialLibrary.get_flat(Color(0.82, 0.14, 0.14), 0.45)
+	var pole_mat := MaterialLibrary.get_pbr("metal", Vector3(0.5, 0.5, 0.5), Color(0.42, 0.45, 0.48), 0.5, 0.7)
+	var lamp_glow := MaterialLibrary.get_flat(Color(1.0, 0.88, 0.58), 0.2, 0.0, Color(1.0, 0.80, 0.42), 1.8)
+	var red_sign := MaterialLibrary.get_flat(Color(0.80, 0.14, 0.14), 0.45)
+	var conc := MaterialLibrary.get_pbr("concrete", Vector3(0.4, 0.4, 0.4), Color(0.80, 0.78, 0.74), 0.85)
+	var shrub := MaterialLibrary.get_foliage(Color(0.20, 0.42, 0.16))
 
-	# Streetlights along main avenues (well-spaced, seated on sidewalk edge)
+	# Streetlights along main avenues
 	for coord in [-50.0, -30.0, -14.0, 14.0, 30.0, 50.0]:
 		_add_streetlight(props, Vector3(7.4, 0.16, coord), -90.0, pole_mat, lamp_glow)
 		_add_streetlight(props, Vector3(-7.4, 0.16, coord), 90.0, pole_mat, lamp_glow)
 		_add_streetlight(props, Vector3(coord, 0.16, 7.4), 180.0, pole_mat, lamp_glow)
 		_add_streetlight(props, Vector3(coord, 0.16, -7.4), 0.0, pole_mat, lamp_glow)
+
+	# Roadside Halte (Bus Stop Shelter) on Jl. Raya Selatan East Side
+	var halte := Node3D.new()
+	halte.position = Vector3(8.8, 0.16, -24.0)
+	props.add_child(halte)
+	_add_box(halte, Vector3(1.8, 0.14, 4.4), Vector3(0.0, 2.55, 0.0), MaterialLibrary.get_flat(Color(0.14, 0.36, 0.62), 0.5), true)
+	_add_box(halte, Vector3(0.12, 2.4, 4.0), Vector3(0.75, 1.25, 0.0), conc, true)
+	_add_box(halte, Vector3(0.55, 0.45, 3.2), Vector3(0.35, 0.28, 0.0), MaterialLibrary.get_pbr("wood"), true)
+
+	# Roadside concrete planter boxes & trash bins
+	for bp in [Vector3(-8.4, 0.16, 18.0), Vector3(-8.4, 0.16, -18.0), Vector3(8.4, 0.16, 20.0), Vector3(8.4, 0.16, -14.0)]:
+		_add_box(props, Vector3(1.1, 0.55, 1.8), bp + Vector3(0.0, 0.28, 0.0), conc, true)
+		_add_box(props, Vector3(0.85, 0.42, 1.5), bp + Vector3(0.0, 0.68, 0.0), shrub, false)
+		_add_cyl(props, 0.22, 0.20, 0.72, bp + Vector3(0.0, 0.36, 1.5), pole_mat, true, 8)
 
 	# Indonesian electric poles (tiang listrik) along outer ring
 	for z in [-52.0, -24.0, 24.0, 52.0]:
@@ -615,7 +683,7 @@ func _build_street_furniture_and_trees() -> void:
 		_add_cyl(props, 0.05, 0.05, 2.6, sp + Vector3(0.0, 1.3, 0.0), pole_mat, true, 6)
 		_add_cyl(props, 0.36, 0.36, 0.05, sp + Vector3(0.0, 2.5, 0.0), red_sign, false, 8)
 
-	# Tropical Palms (classic San Andreas / Indonesian coastal silhouette)
+	# Sculpted Tropical Palms (alternating palm_tall & palm_curved with natural height/yaw variation)
 	var palm_spots := [
 		Vector3(-9.5, 0.16, -16.0), Vector3(-9.5, 0.16, -38.0),
 		Vector3(9.5, 0.16, -18.0), Vector3(9.5, 0.16, -42.0),
@@ -625,9 +693,11 @@ func _build_street_furniture_and_trees() -> void:
 		Vector3(-16.0, 0.16, 9.5), Vector3(-38.0, 0.16, 9.5),
 	]
 	for i in range(palm_spots.size()):
-		_add_palm_tree(props, palm_spots[i], 8.5 + float(i % 3) * 1.4, float(i) * 47.0)
+		var p_path := PROP_PALM_TALL if (i % 2 == 0) else PROP_PALM_CURVED
+		var sc := 0.88 + float(i % 4) * 0.10
+		_spawn_prop_glb(props, p_path, palm_spots[i], float(i) * 53.0, Vector3(sc, sc, sc), 0.28, 4.5)
 
-	# Broadleaf tropical shade trees (Kampung Melati & Taman Kota)
+	# Sculpted Broadleaf Tropical Shade Trees (varied species A/B & scale)
 	var shade_spots := [
 		Vector3(16.0, 0.18, -24.0), Vector3(32.0, 0.18, -24.0),
 		Vector3(16.0, 0.18, -42.0), Vector3(32.0, 0.18, -42.0),
@@ -636,7 +706,9 @@ func _build_street_furniture_and_trees() -> void:
 		Vector3(-46.0, 0.18, 44.0), Vector3(-16.0, 0.18, 48.0),
 	]
 	for i in range(shade_spots.size()):
-		_add_shade_tree(props, shade_spots[i], 1.0 + float(i % 3) * 0.18)
+		var s_path := PROP_SHADE_A if (i % 2 == 0) else PROP_SHADE_B
+		var sc := 0.90 + float(i % 3) * 0.14
+		_spawn_prop_glb(props, s_path, shade_spots[i], float(i) * 71.0, Vector3(sc, sc, sc), 0.34, 3.2)
 
 func _add_streetlight(parent: Node3D, pos: Vector3, rot_y_deg: float, pole_mat: Material, glow_mat: Material) -> void:
 	var n := Node3D.new()
@@ -655,53 +727,6 @@ func _add_electric_pole(parent: Node3D, pos: Vector3, pole_mat: Material) -> voi
 	_add_box(n, Vector3(1.6, 0.12, 0.12), Vector3(0.0, 7.1, 0.0), pole_mat, false)
 	_add_box(n, Vector3(1.2, 0.10, 0.10), Vector3(0.0, 6.5, 0.0), pole_mat, false)
 
-func _add_palm_tree(parent: Node3D, pos: Vector3, height: float, rot_y_deg: float) -> void:
-	var t := Node3D.new()
-	t.position = pos
-	t.rotation_degrees.y = rot_y_deg
-	parent.add_child(t)
-	var bark := MaterialLibrary.get_pbr("bark", Vector3(0.6, 0.6, 0.6), Color(0.76, 0.68, 0.58), 0.90)
-	var frond := MaterialLibrary.get_foliage(Color(0.24, 0.48, 0.20))
-	_add_cyl(t, 0.16, 0.28, height, Vector3(0.0, height * 0.5, 0.0), bark, true, 7)
-	# 6 arched palm fronds
-	for i in range(6):
-		var a := deg_to_rad(float(i) * 60.0)
-		var f := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.55, 0.08, 3.1)
-		f.mesh = bm
-		f.material_override = frond
-		f.position = Vector3(sin(a) * 1.35, height - 0.15, cos(a) * 1.35)
-		f.rotation_degrees = Vector3(24.0, float(i) * 60.0, 0.0)
-		t.add_child(f)
-
-func _add_shade_tree(parent: Node3D, pos: Vector3, scale_mul: float) -> void:
-	var t := Node3D.new()
-	t.position = pos
-	t.scale = Vector3.ONE * scale_mul
-	parent.add_child(t)
-	var bark := MaterialLibrary.get_pbr("bark", Vector3(0.6, 0.6, 0.6), Color(0.66, 0.56, 0.46), 0.92)
-	var leaf1 := MaterialLibrary.get_foliage(Color(0.22, 0.44, 0.18))
-	var leaf2 := MaterialLibrary.get_foliage(Color(0.28, 0.50, 0.22))
-	_add_cyl(t, 0.20, 0.34, 3.2, Vector3(0.0, 1.6, 0.0), bark, true, 7)
-	# Multi-lobe layered canopy
-	for lobe in [
-		[Vector3(0.0, 4.3, 0.0), 2.2, leaf1],
-		[Vector3(1.1, 3.8, 0.6), 1.6, leaf2],
-		[Vector3(-1.0, 3.9, -0.7), 1.7, leaf2],
-		[Vector3(0.2, 5.2, -0.3), 1.5, leaf1],
-	]:
-		var s := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = lobe[1]
-		sm.height = lobe[1] * 1.55
-		sm.radial_segments = 10
-		sm.rings = 6
-		s.mesh = sm
-		s.material_override = lobe[2]
-		s.position = lobe[0]
-		t.add_child(s)
-
 # ============================================================================
 # DISTANT LANDMARKS — GUNUNG SELATAN VOLCANO & EASTERN SKYLINE
 # ============================================================================
@@ -710,13 +735,11 @@ func _build_distant_landmarks() -> void:
 	dist.name = "DistantLandmarks"
 	add_child(dist)
 
-	var mtn_mat := MaterialLibrary.get_pbr("rock", Vector3(0.02, 0.02, 0.02), Color(0.56, 0.60, 0.64), 0.95)
-	# Gunung Selatan volcanic peak on the southern horizon
+	var mtn_mat := MaterialLibrary.get_pbr("rock", Vector3(0.02, 0.02, 0.02), Color(0.50, 0.54, 0.58), 0.95)
 	_add_cyl(dist, 12.0, 95.0, 98.0, Vector3(-25.0, 46.0, 225.0), mtn_mat, false, 14)
 	_add_cyl(dist, 8.0, 68.0, 66.0, Vector3(72.0, 30.0, 210.0), mtn_mat, false, 12)
 
-	# Distant eastern downtown skyline silhouettes
-	var sky_mat := MaterialLibrary.get_pbr("facade_tower", Vector3(0.08, 0.08, 0.08), Color(0.72, 0.76, 0.82), 0.6)
+	var sky_mat := MaterialLibrary.get_pbr("facade_tower", Vector3(0.08, 0.08, 0.08), Color(0.66, 0.70, 0.76), 0.6)
 	for b in [
 		[Vector3(175, 28, -95), Vector3(18, 56, 18)],
 		[Vector3(188, 38, -55), Vector3(20, 76, 20)],
@@ -726,7 +749,7 @@ func _build_distant_landmarks() -> void:
 		_add_box(dist, b[1], b[0], sky_mat, false)
 
 # ============================================================================
-# WORLD PICKUPS (Connected to real health/stamina/inventory events)
+# WORLD PICKUPS
 # ============================================================================
 func _build_pickups() -> void:
 	var pickups := Node3D.new()

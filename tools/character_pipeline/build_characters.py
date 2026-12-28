@@ -1,5 +1,16 @@
 #!/usr/bin/env python3
-"""Build rigged, textured, animated GLB characters for MILESTONE 87 using Blender 4.5 + MPFB2.
+"""Build clean, rigged, textured, animated GLB characters for MILESTONE 87
+using Blender 4.5.9 LTS + MPFB 2.0.18 + MakeHuman CC0 System Assets.
+
+Key quality guarantees:
+- Bakes all MPFB macro shape keys onto the mesh, then removes shape keys so
+  MASK modifiers ('Hide helpers' and clothing 'Delete.*') apply cleanly.
+- Permanently deletes all MakeHuman 'HelperGeometry' and 'JointCubes' vertices
+  so zero unwanted pelvis/skirt/foot geometry ever exports to glTF.
+- Offsets multi-outfit NPC clothing slightly outward along normals (+4mm) to
+  eliminate skin poke-through across all outfit/animation combinations.
+- Aligns lowest vertex to exact Z = 0.0 (Y = 0.0 in Godot) and keeps skeleton
+  and meshes in the exact same coordinate space (feet_on_ground=False before rig).
 
 Usage:
   ~/tools/blender-4.5.9-linux-x64/blender -b -P tools/character_pipeline/build_characters.py
@@ -9,6 +20,7 @@ import math
 import os
 import sys
 
+import bmesh
 import bpy
 from mathutils import Vector
 
@@ -21,7 +33,6 @@ from anim_library import ANIM_CATALOG, generate_all_actions
 
 from bl_ext.user_default.mpfb.services.humanservice import HumanService
 from bl_ext.user_default.mpfb.services.locationservice import LocationService
-from bl_ext.user_default.mpfb.services.objectservice import ObjectService
 
 MPFB_DATA = LocationService.get_user_data()
 OUT_ROOT = os.path.join(PROJECT_ROOT, "assets", "characters")
@@ -45,6 +56,76 @@ def find_asset(category: str, folder: str, ext: str) -> str:
     raise FileNotFoundError(f"No {ext} in {base}")
 
 
+def bake_and_clear_shape_keys(obj):
+    """Permanently bake evaluated shape key mix into base vertices and clear all shape keys."""
+    if obj.type != "MESH" or not obj.data.shape_keys:
+        return
+    # Add a mixed key representing the exact current deformed macro shape
+    baked_key = obj.shape_key_add(name="__baked_mix__", from_mix=True)
+    # Remove every key except __baked_mix__, then remove __baked_mix__ last
+    # (removing the last remaining shape key keeps its vertex positions in mesh.vertices!)
+    for kb in list(obj.data.shape_keys.key_blocks):
+        if kb.name != baked_key.name:
+            obj.shape_key_remove(kb)
+    obj.shape_key_remove(obj.data.shape_keys.key_blocks[0])
+
+
+def purge_helper_and_masked_geometry(obj, apply_delete_masks: bool):
+    """Permanently delete MakeHuman HelperGeometry / JointCubes and optionally Delete.* masks."""
+    if obj.type != "MESH":
+        return
+    bake_and_clear_shape_keys(obj)
+
+    # First apply MASK modifiers cleanly (now that shape keys are gone!)
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+
+    for mod in list(obj.modifiers):
+        if mod.type == "SUBSURF":
+            obj.modifiers.remove(mod)
+        elif mod.type == "MASK":
+            if mod.name == "Hide helpers" or (apply_delete_masks and mod.name.startswith("Delete")):
+                # Move MASK modifier above ARMATURE so it applies in clean rest space
+                try:
+                    bpy.ops.object.modifier_move_to_index(modifier=mod.name, index=0)
+                    bpy.ops.object.modifier_apply(modifier=mod.name)
+                except Exception as e:
+                    print(f"[WARN] Could not apply mask {mod.name} on {obj.name}: {e}")
+            else:
+                obj.modifiers.remove(mod)
+
+    # Double-check via bmesh: delete any remaining vertices in HelperGeometry or JointCubes
+    bad_group_indices = set()
+    for vg in obj.vertex_groups:
+        if vg.name in ("HelperGeometry", "JointCubes") or vg.name.startswith("helper"):
+            bad_group_indices.add(vg.index)
+    if bad_group_indices:
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        dvert_lay = bm.verts.layers.deform.active
+        if dvert_lay is not None:
+            to_del = [
+                v for v in bm.verts
+                if any(g in bad_group_indices and w > 0.1 for g, w in v[dvert_lay].items())
+            ]
+            if to_del:
+                bmesh.ops.delete(bm, geom=to_del, context="VERTS")
+                bm.to_mesh(obj.data)
+                obj.data.update()
+        bm.free()
+
+
+def offset_clothing_outward(obj, amount_m: float = 0.0045):
+    """Push clothing vertices slightly along vertex normals to guarantee zero skin clipping."""
+    if obj.type != "MESH" or amount_m <= 0.0:
+        return
+    obj.data.update()
+    for v in obj.data.vertices:
+        v.co += v.normal * amount_m
+    obj.data.update()
+
+
 def simplify_materials_for_gltf(objs, max_tex_size: int = 512, skin_tint=None):
     """Ensure every mesh has clean Principled BSDF materials compatible with glTF + Android."""
     resized = set()
@@ -56,7 +137,6 @@ def simplify_materials_for_gltf(objs, max_tex_size: int = 512, skin_tint=None):
             if not mat or not mat.use_nodes:
                 continue
             nt = mat.node_tree
-            # Find first image texture that looks like diffuse/albedo
             albedo_img = None
             normal_img = None
             for n in nt.nodes:
@@ -69,7 +149,6 @@ def simplify_materials_for_gltf(objs, max_tex_size: int = 512, skin_tint=None):
                         if albedo_img is None:
                             albedo_img = n.image
 
-            # Resize large images for Android VRAM budget
             for img in (albedo_img, normal_img):
                 if img and img.name not in resized:
                     w, h = img.size[0], img.size[1]
@@ -82,7 +161,6 @@ def simplify_materials_for_gltf(objs, max_tex_size: int = 512, skin_tint=None):
                         pass
                     resized.add(img.name)
 
-            # Rebuild a clean Principled BSDF graph so MPFB custom shader groups export cleanly to glTF
             nt.nodes.clear()
             out_n = nt.nodes.new("ShaderNodeOutputMaterial")
             bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
@@ -91,8 +169,11 @@ def simplify_materials_for_gltf(objs, max_tex_size: int = 512, skin_tint=None):
             is_hair = "hair" in obj.name.lower() or "eyebrow" in obj.name.lower()
             is_body = obj.name == "body"
             is_eyes = "eye" in obj.name.lower() and not is_hair
+            is_shoes = "shoes" in obj.name.lower()
 
-            bsdf.inputs["Roughness"].default_value = 0.25 if is_eyes else (0.58 if is_body else 0.78)
+            bsdf.inputs["Roughness"].default_value = (
+                0.22 if is_eyes else (0.56 if is_body else (0.52 if is_shoes else 0.80))
+            )
             bsdf.inputs["Metallic"].default_value = 0.0
 
             if albedo_img:
@@ -110,7 +191,8 @@ def simplify_materials_for_gltf(objs, max_tex_size: int = 512, skin_tint=None):
                     nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
                 if is_hair:
                     nt.links.new(tex.outputs["Alpha"], bsdf.inputs["Alpha"])
-                    mat.blend_method = "CLIP" if hasattr(mat, "blend_method") else "HASHED"
+                    if hasattr(mat, "blend_method"):
+                        mat.blend_method = "CLIP"
             else:
                 bsdf.inputs["Base Color"].default_value = (0.65, 0.50, 0.40, 1.0) if is_body else (0.35, 0.38, 0.42, 1.0)
 
@@ -122,7 +204,7 @@ def simplify_materials_for_gltf(objs, max_tex_size: int = 512, skin_tint=None):
                 except Exception:
                     pass
                 nmap = nt.nodes.new("ShaderNodeNormalMap")
-                nmap.inputs["Strength"].default_value = 0.7
+                nmap.inputs["Strength"].default_value = 0.65
                 nt.links.new(ntex.outputs["Color"], nmap.inputs["Color"])
                 nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
 
@@ -133,7 +215,7 @@ def align_character_to_ground(rig, meshes):
     min_z = 999.0
     max_z = -999.0
     for obj in meshes:
-        if obj.type != "MESH":
+        if obj.type != "MESH" or len(obj.data.vertices) == 0:
             continue
         mw = obj.matrix_world
         for v in obj.data.vertices:
@@ -159,8 +241,7 @@ def count_tris(meshes) -> int:
 
 def equip_asset(basemesh, category: str, folder: str, asset_type: str, target_name: str,
                 subdiv_levels: int = 0):
-    ext = ".mhclo"
-    path = find_asset(category, folder, ext)
+    path = find_asset(category, folder, ".mhclo")
     obj = HumanService.add_mhclo_asset(
         path,
         basemesh,
@@ -190,62 +271,47 @@ def build_character(spec: dict):
     )
     basemesh.name = "body"
 
-    # Skin
     skin_mhmat = find_asset("skins", spec["skin"], ".mhmat")
     HumanService.set_character_skin(skin_mhmat, basemesh, skin_type="MAKESKIN", material_instances=False)
 
-    # Game-engine humanoid rig (aligned in exact same coordinate space as basemesh)
     rig = HumanService.add_builtin_rig(basemesh, "game_engine", import_weights=True)
     rig.name = "Armature"
 
     meshes = [basemesh]
 
-    # Eyes & Eyebrows
     eyes = equip_asset(basemesh, "eyes", "low-poly", "Eyes", "eyes", subdiv_levels=0)
     brows = equip_asset(basemesh, "eyebrows", spec.get("eyebrows", "eyebrow002"), "Eyebrows", "eyebrows", subdiv_levels=0)
     meshes.extend([eyes, brows])
 
-    # Hair, outfits, shoes
     variant_slots = {"hair": [], "outfit": [], "shoes": []}
     for slot_key, items in spec["variants"].items():
         cat = "hair" if slot_key == "hair" else "clothes"
         atype = "Hair" if slot_key == "hair" else "Clothes"
         for mesh_name, folder in items:
             mobj = equip_asset(basemesh, cat, folder, atype, mesh_name, subdiv_levels=0)
+            if slot_key == "outfit" and spec.get("outfit_offset_m", 0.0) > 0.0:
+                offset_clothing_outward(mobj, spec["outfit_offset_m"])
             meshes.append(mobj)
             variant_slots[slot_key].append(mesh_name)
 
-    # Clean modifiers: ALWAYS keep & apply 'Hide helpers' so helper geometry is deleted;
-    # keep Delete.* clothing masks only on single-outfit hero (RyuDX).
+    # Permanently bake shape keys & delete all HelperGeometry / JointCubes (and covered body on RyuDX)
     for obj in meshes:
-        for mod in list(obj.modifiers):
-            if mod.type == "SUBSURF":
-                obj.modifiers.remove(mod)
-            elif mod.type == "MASK":
-                if mod.name == "Hide helpers" or spec.get("keep_body_mask", False):
-                    bpy.context.view_layer.objects.active = obj
-                    try:
-                        bpy.ops.object.modifier_apply(modifier=mod.name)
-                    except Exception:
-                        pass
-                else:
-                    obj.modifiers.remove(mod)
+        purge_helper_and_masked_geometry(
+            obj,
+            apply_delete_masks=spec.get("keep_body_mask", False) and (obj.name == "body"),
+        )
 
-    # Simplify materials and resize textures for Android
     simplify_materials_for_gltf(
         meshes,
         max_tex_size=spec.get("max_tex_size", 512),
         skin_tint=spec.get("skin_tint"),
     )
 
-    # Align feet to Z = 0
     height = align_character_to_ground(rig, meshes)
     tris = count_tris(meshes)
 
-    # Generate all 28 animations on the rig
     foot_diag = generate_all_actions(rig)
 
-    # Export GLB
     out_glb = os.path.join(OUT_ROOT, spec["out_rel"])
     bpy.ops.object.select_all(action="DESELECT")
     rig.select_set(True)
@@ -261,7 +327,7 @@ def build_character(spec: dict):
         export_texcoords=True,
         export_normals=True,
         export_materials="EXPORT",
-        export_image_format="JPEG" if spec.get("jpeg_tex", False) else "AUTO",
+        export_image_format="AUTO",
         export_skins=True,
         export_all_influences=False,
         export_animations=True,
@@ -273,11 +339,9 @@ def build_character(spec: dict):
     size_kb = round(os.path.getsize(out_glb) / 1024.0, 1)
     print(f"Exported {out_glb} ({size_kb} KB, height={height}m, total_tris={tris})")
 
-    # Visual QA previews (mute NLA tracks so we inspect single clean actions; hide extra NPC variants)
     if spec.get("render_preview", False):
         for tr in rig.animation_data.nla_tracks:
             tr.mute = True
-        # Show only first variant of each slot for clean multi-outfit NPC previews
         for slot_key, names in variant_slots.items():
             for idx, mname in enumerate(names):
                 obj = bpy.data.objects.get(mname)
@@ -336,9 +400,9 @@ def render_turntable(rig, meshes, out_path: str, angle_deg: float = 0.0):
     scene.camera = cam_obj
 
     rad = math.radians(angle_deg)
-    dist = 3.1
-    cam_obj.location = Vector((dist * math.sin(rad), -dist * math.cos(rad), 1.05))
-    direction = Vector((0.0, 0.0, 0.92)) - cam_obj.location
+    dist = 3.0
+    cam_obj.location = Vector((dist * math.sin(rad), -dist * math.cos(rad), 1.02))
+    direction = Vector((0.0, 0.0, 0.90)) - cam_obj.location
     cam_obj.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
 
     bpy.ops.render.render(write_still=True)
@@ -353,17 +417,18 @@ CHARACTER_SPECS = [
         "macro": {
             "gender": 1.0,
             "age": 0.42,
-            "muscle": 0.58,
-            "weight": 0.46,
+            "muscle": 0.56,
+            "weight": 0.44,
             "height": 0.56,
-            "proportions": 0.52,
+            "proportions": 0.50,
             "race": {"asian": 0.80, "african": 0.15, "caucasian": 0.05},
         },
         "skin": "young_asian_male",
-        "skin_tint": (0.86, 0.76, 0.66),  # Warm Indonesian medium-brown complexion
+        "skin_tint": (0.86, 0.76, 0.66),
         "eyebrows": "eyebrow002",
         "max_tex_size": 1024,
         "keep_body_mask": True,
+        "outfit_offset_m": 0.002,
         "render_preview": True,
         "variants": {
             "hair": [("hair_short04", "short04")],
@@ -378,7 +443,7 @@ CHARACTER_SPECS = [
             "gender": 1.0,
             "age": 0.50,
             "muscle": 0.50,
-            "weight": 0.50,
+            "weight": 0.48,
             "height": 0.52,
             "proportions": 0.50,
             "race": {"asian": 0.82, "african": 0.12, "caucasian": 0.06},
@@ -388,6 +453,7 @@ CHARACTER_SPECS = [
         "eyebrows": "eyebrow001",
         "max_tex_size": 512,
         "keep_body_mask": False,
+        "outfit_offset_m": 0.006,
         "render_preview": True,
         "variants": {
             "hair": [
@@ -415,8 +481,8 @@ CHARACTER_SPECS = [
         "macro": {
             "gender": 1.0,
             "age": 0.68,
-            "muscle": 0.52,
-            "weight": 0.76,
+            "muscle": 0.50,
+            "weight": 0.72,
             "height": 0.54,
             "proportions": 0.50,
             "race": {"asian": 0.85, "african": 0.10, "caucasian": 0.05},
@@ -426,6 +492,7 @@ CHARACTER_SPECS = [
         "eyebrows": "eyebrow003",
         "max_tex_size": 512,
         "keep_body_mask": False,
+        "outfit_offset_m": 0.006,
         "render_preview": False,
         "variants": {
             "hair": [
@@ -450,7 +517,7 @@ CHARACTER_SPECS = [
             "gender": 0.0,
             "age": 0.45,
             "muscle": 0.42,
-            "weight": 0.48,
+            "weight": 0.46,
             "height": 0.44,
             "proportions": 0.50,
             "race": {"asian": 0.85, "african": 0.10, "caucasian": 0.05},
@@ -460,6 +527,7 @@ CHARACTER_SPECS = [
         "eyebrows": "eyebrow004",
         "max_tex_size": 512,
         "keep_body_mask": False,
+        "outfit_offset_m": 0.007,
         "render_preview": True,
         "variants": {
             "hair": [

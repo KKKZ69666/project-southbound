@@ -22,6 +22,7 @@ func _ready() -> void:
 	add_child(player)
 	# Spawn RyuDX on the southern sidewalk facing Bundaran Simpang 87 & Tugu Milestone 87
 	player.global_position = Vector3(2.8, 0.25, 11.0)
+	player.model_pivot.rotation.y = PI
 
 	camera_rig = ThirdPersonCamera.new()
 	camera_rig.name = "ThirdPersonCamera"

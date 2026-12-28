@@ -176,9 +176,9 @@
     "ryudx": {
       "id": "ryudx",
       "file": "res://assets/characters/ryudx/ryudx.glb",
-      "height_m": 1.695,
-      "total_tris": 47446,
-      "size_kb": 14316.9,
+      "height_m": 1.65,
+      "total_tris": 26290,
+      "size_kb": 7464.2,
       "skeleton": "Skeleton3D",
       "bones": {
         "root": "Root",
@@ -227,9 +227,9 @@
     "npc_male_avg": {
       "id": "npc_male_avg",
       "file": "res://assets/characters/npc/npc_male_avg.glb",
-      "height_m": 1.715,
-      "total_tris": 104272,
-      "size_kb": 12069.0,
+      "height_m": 1.705,
+      "total_tris": 94056,
+      "size_kb": 9520.1,
       "skeleton": "Skeleton3D",
       "bones": {
         "root": "Root",
@@ -286,9 +286,9 @@
     "npc_male_heavy": {
       "id": "npc_male_heavy",
       "file": "res://assets/characters/npc/npc_male_heavy.glb",
-      "height_m": 1.719,
-      "total_tris": 79456,
-      "size_kb": 13651.5,
+      "height_m": 1.699,
+      "total_tris": 69240,
+      "size_kb": 7428.8,
       "skeleton": "Skeleton3D",
       "bones": {
         "root": "Root",
@@ -341,9 +341,9 @@
     "npc_female_avg": {
       "id": "npc_female_avg",
       "file": "res://assets/characters/npc/npc_female_avg.glb",
-      "height_m": 1.695,
-      "total_tris": 79814,
-      "size_kb": 12612.0,
+      "height_m": 1.478,
+      "total_tris": 69598,
+      "size_kb": 7091.7,
       "skeleton": "Skeleton3D",
       "bones": {
         "root": "Root",
