@@ -4,7 +4,7 @@ extends CharacterBody3D
 ## sidewalk waypoint navigation + obstacle avoidance, distance-based Android culling,
 ## and contextual player interaction/dialogue.
 
-enum BehaviorState { IDLE, WALKING, TALKING, WORKING, WAITING, REACTING }
+enum BehaviorState { IDLE, WALKING, TALKING, WORKING, WAITING, REACTING, SITTING }
 
 var npc_id: String = ""
 var npc_name: String = "Resident"
@@ -78,7 +78,8 @@ func _ready() -> void:
 			animator = CharacterAnimator.new()
 			animator.name = "CharacterAnimator"
 			add_child(animator)
-			animator.bind_model(inst)
+			# Desynchronize animation phase & speed jitter so NPCs never move in lockstep
+			animator.bind_model(inst, true)
 
 	# Attach contextual Interactable
 	interactable = _NPCInteractable.new()
@@ -97,11 +98,16 @@ func _ready() -> void:
 	GameEvents.dialogue_closed.connect(_on_dialogue_closed)
 
 func _physics_process(delta: float) -> void:
-	# Distance-based Android LOD & animation culling
+	# 3-tier Android Animation LOD & distance-based AI update throttling
 	var player := get_tree().get_first_node_in_group("player") as Node3D
 	var dist_to_player := global_position.distance_to(player.global_position) if player else 0.0
 	if animator:
-		animator.set_culled(dist_to_player > 62.0)
+		if dist_to_player > 58.0:
+			animator.set_lod_tier(2)
+		elif dist_to_player > 28.0:
+			animator.set_lod_tier(1)
+		else:
+			animator.set_lod_tier(0)
 	if dist_to_player > 75.0:
 		return
 
@@ -111,6 +117,12 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= grav * delta
 
 	match state:
+		BehaviorState.SITTING:
+			velocity.x = 0.0
+			velocity.z = 0.0
+			if animator:
+				animator.play_clip("sit_bench", 0.25, 1.0)
+
 		BehaviorState.TALKING:
 			velocity.x = move_toward(velocity.x, 0.0, 10.0 * delta)
 			velocity.z = move_toward(velocity.z, 0.0, 10.0 * delta)

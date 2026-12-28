@@ -1,74 +1,101 @@
-"""Biomechanically authored humanoid animation generator for MPFB2 'game_engine' rig.
+"""Complete biomechanical humanoid animation library for MILESTONE 87 (MPFB2 'game_engine' rig).
 
-Character coordinate conventions in Blender (MPFB2 default):
+Inspired by classic GTA San Andreas third-person locomotion with smooth modern transitions:
+  - Natural relaxed hands & fingers (soft curl in idle/walk, athletic fist in run/sprint/combat,
+    steering grip in vehicle).
+  - Exact stance-foot ground pinning (evaluates lowest foot/ball vertex/bone Z and adjusts
+    pelvis Z per keyframe so planted feet sit cleanly on Z = 0.0 with zero floating/sinking).
+  - Distinct silhouettes for Idle, Walk (1.45 m/s), Run (3.45 m/s), Sprint (6.10 m/s),
+    Crouch/Crouch-Walk (1.15 m/s), Jump/Fall/Land (matching athletic knee-drive arc),
+    Combat (guard, jab, hit_react, stagger), Interactions, and Vehicle (enter/sit/steer/exit).
+
+Coordinate conventions in Blender (MPFB2 default):
   - Forward: -Y  (exports to +Z in glTF / Godot)
   - Left:    +X
   - Up:      +Z
-
-All rotations are authored in character-world space (Euler XYZ in degrees) and
-converted into each bone's local quaternion space via:
-    q_local = rest_mat_3x3.inverted() @ world_rot_mat @ rest_mat_3x3
-
-World-space sign conventions (right-hand rule):
-  - Pitch around +X:
-      * For downward limbs (thigh, calf, upperarm, lowerarm):
-          rx < 0 swings FORWARD (-Y), rx > 0 swings BACKWARD (+Y).
-          For calf/knee: rx > 0 bends knee backward (+Y).
-          For lowerarm/elbow: rx < 0 bends elbow forward/up (-Y/+Z).
-      * For upward bones (pelvis, spine, neck, head):
-          rx > 0 leans FORWARD (-Y), rx < 0 leans BACKWARD (+Y).
-  - Roll around +Y:
-      * For upperarm_l: ry > 0 lowers arm down toward body (-Z).
-      * For upperarm_r: ry < 0 lowers arm down toward body (-Z).
-  - Yaw around +Z:
-      * rz > 0 rotates counter-clockwise (facing left, +X).
-      * rz < 0 rotates clockwise (facing right, -X).
 """
 import math
 import bpy
-from mathutils import Euler, Matrix, Quaternion, Vector
+from mathutils import Euler, Quaternion, Vector
 
 FPS = 30
 
 # Authored animation catalog: (name, duration_sec, loop, authored_speed_mps)
 ANIM_CATALOG = [
-    ("idle",            2.40, True,  0.0),
+    # Idle variations
+    ("idle",            2.60, True,  0.0),
     ("idle_alt",        3.20, True,  0.0),
+    ("idle_look_watch", 2.80, False, 0.0),
+    # Locomotion (distinct Walk / Run / Sprint)
     ("walk",            1.00, True,  1.45),
-    ("jog",             0.72, True,  3.40),
-    ("sprint",          0.52, True,  6.00),
-    ("crouch_idle",     2.00, True,  0.0),
-    ("crouch_walk",     1.10, True,  1.10),
-    ("crouch_down",     0.36, False, 0.0),
-    ("stand_up",        0.36, False, 0.0),
-    ("turn_left_90",    0.44, False, 0.0),
-    ("turn_right_90",   0.44, False, 0.0),
-    ("walk_start",      0.36, False, 1.00),
-    ("walk_stop",       0.36, False, 0.70),
-    ("jump_start",      0.40, False, 0.0),
-    ("fall",            0.80, True,  0.0),
-    ("land",            0.36, False, 0.0),
-    ("interact",        0.90, False, 0.0),
-    ("talk",            2.20, True,  0.0),
-    ("pickup",          1.10, False, 0.0),
-    ("door_open",       0.84, False, 0.0),
-    ("car_enter",       1.20, False, 0.0),
-    ("car_exit",        1.20, False, 0.0),
+    ("jog",             0.70, True,  3.45),
+    ("run",             0.70, True,  3.45),
+    ("sprint",          0.50, True,  6.10),
+    ("walk_start",      0.34, False, 1.05),
+    ("walk_stop",       0.34, False, 0.70),
+    ("turn_left_90",    0.42, False, 0.0),
+    ("turn_right_90",   0.42, False, 0.0),
+    # Jump & Land
+    ("jump_start",      0.42, False, 0.0),
+    ("fall",            0.76, True,  0.0),
+    ("land",            0.38, False, 0.0),
+    # Crouch
+    ("crouch_down",     0.34, False, 0.0),
+    ("crouch_idle",     2.20, True,  0.0),
+    ("crouch_walk",     1.06, True,  1.15),
+    ("stand_up",        0.34, False, 0.0),
+    # Interactions
+    ("interact",        0.84, False, 0.0),
+    ("pickup",          1.06, False, 0.0),
+    ("door_open",       0.80, False, 0.0),
+    ("door_close",      0.80, False, 0.0),
+    ("sit_bench",       2.40, True,  0.0),
+    # Combat (non-graphic melee)
+    ("combat_guard",    1.80, True,  0.0),
+    ("punch",           0.52, False, 0.0),
+    ("hit_react",       0.46, False, 0.0),
+    ("stagger",         0.76, False, 0.0),
+    # Vehicles
+    ("car_enter",       1.10, False, 0.0),
+    ("car_exit",        1.10, False, 0.0),
     ("sit_drive",       2.00, True,  0.0),
-    ("hit_react",       0.50, False, 0.0),
-    ("punch",           0.54, False, 0.0),
+    ("steer_left",      0.60, True,  0.0),
+    ("steer_right",     0.60, True,  0.0),
+    # NPC contextual
+    ("talk",            2.20, True,  0.0),
     ("work",            1.60, True,  0.0),
     ("wait_lean",       2.40, True,  0.0),
     ("react_flee_look", 0.80, False, 0.0),
 ]
 
-KEY_BONES = [
+CORE_BONES = [
     "pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head",
     "clavicle_l", "upperarm_l", "lowerarm_l", "hand_l",
     "clavicle_r", "upperarm_r", "lowerarm_r", "hand_r",
     "thigh_l", "calf_l", "foot_l", "ball_l",
     "thigh_r", "calf_r", "foot_r", "ball_r",
 ]
+
+FINGER_BONES_L = [
+    "index_01_l", "index_02_l", "middle_01_l", "middle_02_l",
+    "ring_01_l", "ring_02_l", "pinky_01_l", "pinky_02_l", "thumb_01_l",
+]
+FINGER_BONES_R = [
+    "index_01_r", "index_02_r", "middle_01_r", "middle_02_r",
+    "ring_01_r", "ring_02_r", "pinky_01_r", "pinky_02_r", "thumb_01_r",
+]
+
+ALL_KEY_BONES = CORE_BONES + FINGER_BONES_L + FINGER_BONES_R
+
+# Ground-pinned clips: pelvis Z is auto-adjusted so lowest foot bone never floats or sinks
+GROUND_PIN_CLIPS = {
+    "idle", "idle_alt", "idle_look_watch",
+    "walk", "walk_start", "walk_stop", "turn_left_90", "turn_right_90",
+    "crouch_idle", "crouch_walk", "crouch_down", "stand_up",
+    "land", "interact", "pickup", "door_open", "door_close",
+    "combat_guard", "punch", "hit_react", "stagger",
+    "talk", "work", "wait_lean", "react_flee_look",
+}
 
 
 def _world_euler_to_bone_quat(arm_obj, bone_name: str, rx_deg: float, ry_deg: float, rz_deg: float) -> Quaternion:
@@ -93,19 +120,52 @@ def _reset_pose(arm_obj):
         pb.scale = Vector((1, 1, 1))
 
 
-def _apply_pose_dict(arm_obj, pose_rot: dict, pelvis_world_delta: Vector = Vector((0, 0, 0))):
+def _apply_finger_curl(arm_obj, curl_l: float, curl_r: float):
+    """Apply natural finger curl (0.0 = flat, 0.35 = relaxed, 0.95 = tight fist) in bone-local X."""
+    for bname in FINGER_BONES_L:
+        if bname in arm_obj.pose.bones:
+            ang = math.radians(52.0 * curl_l) if "thumb" not in bname else math.radians(24.0 * curl_l)
+            arm_obj.pose.bones[bname].rotation_mode = "QUATERNION"
+            arm_obj.pose.bones[bname].rotation_quaternion = Euler((0.0, 0.0, ang), "XYZ").to_quaternion()
+    for bname in FINGER_BONES_R:
+        if bname in arm_obj.pose.bones:
+            ang = math.radians(-52.0 * curl_r) if "thumb" not in bname else math.radians(-24.0 * curl_r)
+            arm_obj.pose.bones[bname].rotation_mode = "QUATERNION"
+            arm_obj.pose.bones[bname].rotation_quaternion = Euler((0.0, 0.0, ang), "XYZ").to_quaternion()
+
+
+def _apply_pose_dict(arm_obj, pose_rot: dict, pelvis_world_delta: Vector,
+                     curl_l: float = 0.35, curl_r: float = 0.35,
+                     pin_ground: bool = False, rest_foot_z: float = 0.07):
     _reset_pose(arm_obj)
     for bname, degs in pose_rot.items():
         if bname in arm_obj.pose.bones:
             pb = arm_obj.pose.bones[bname]
             pb.rotation_mode = "QUATERNION"
             pb.rotation_quaternion = _world_euler_to_bone_quat(arm_obj, bname, degs[0], degs[1], degs[2])
+    _apply_finger_curl(arm_obj, curl_l, curl_r)
+
     if "pelvis" in arm_obj.pose.bones:
         arm_obj.pose.bones["pelvis"].location = _world_offset_to_bone_loc(arm_obj, "pelvis", pelvis_world_delta)
 
+    # Auto-pin lowest foot/ball to rest_foot_z so grounded clips NEVER float or penetrate terrain
+    if pin_ground and "pelvis" in arm_obj.pose.bones:
+        bpy.context.view_layer.update()
+        min_foot_z = 999.0
+        for fname in ("foot_l", "ball_l", "foot_r", "ball_r"):
+            if fname in arm_obj.pose.bones:
+                pb = arm_obj.pose.bones[fname]
+                z_h = (arm_obj.matrix_world @ pb.head).z
+                z_t = (arm_obj.matrix_world @ pb.tail).z
+                min_foot_z = min(min_foot_z, z_h, z_t)
+        if min_foot_z < 900.0:
+            dz = rest_foot_z - min_foot_z
+            adj_delta = pelvis_world_delta + Vector((0.0, 0.0, dz))
+            arm_obj.pose.bones["pelvis"].location = _world_offset_to_bone_loc(arm_obj, "pelvis", adj_delta)
+
 
 def _keyframe_all(arm_obj, frame: int):
-    for bname in KEY_BONES:
+    for bname in ALL_KEY_BONES:
         if bname in arm_obj.pose.bones:
             pb = arm_obj.pose.bones[bname]
             pb.keyframe_insert(data_path="rotation_quaternion", frame=frame)
@@ -113,13 +173,17 @@ def _keyframe_all(arm_obj, frame: int):
                 pb.keyframe_insert(data_path="location", frame=frame)
 
 
-def _base_relaxed_arms(arm_drop=32.0, elbow_bend=14.0):
-    """MPFB2 rest pose is an A-pose; drop arms naturally to the character's sides."""
+def _base_relaxed_arms(arm_drop=38.0, elbow_bend=16.0):
+    """Confident GTA-inspired relaxed streetwear stance with natural shoulder drop."""
     return {
-        "upperarm_l": (2.0, arm_drop, 0.0),
-        "lowerarm_l": (-elbow_bend, 0.0, 0.0),
-        "upperarm_r": (2.0, -arm_drop, 0.0),
-        "lowerarm_r": (-elbow_bend, 0.0, 0.0),
+        "clavicle_l": (0.0, 4.0, 0.0),
+        "upperarm_l": (3.0, arm_drop, -4.0),
+        "lowerarm_l": (-elbow_bend, 0.0, 6.0),
+        "hand_l": (0.0, 0.0, 6.0),
+        "clavicle_r": (0.0, -4.0, 0.0),
+        "upperarm_r": (3.0, -arm_drop, 4.0),
+        "lowerarm_r": (-elbow_bend, 0.0, -6.0),
+        "hand_r": (0.0, 0.0, -6.0),
     }
 
 
@@ -128,372 +192,6 @@ def _merge(base: dict, overrides: dict) -> dict:
     for k, v in overrides.items():
         out[k] = v
     return out
-
-
-def _eval_gait(phase: float, stride_deg: float, knee_lift: float, knee_stance: float,
-               arm_swing: float, arm_elbow: float, lean: float, bob: float,
-               hip_drop: float, crouch_base: float = 0.0):
-    """Evaluate a smooth biomechanical gait pose at phase in [0, 1).
-    phase=0.0: Left heel strike, Right toe-off.
-    phase=0.5: Right heel strike, Left toe-off.
-    """
-    tau = 2.0 * math.pi
-    pL = phase
-    pR = (phase + 0.5) % 1.0
-
-    def leg_angles(p):
-        # Thigh swings smoothly forward at p=0 (contact), backward through p=0.5 (toe-off)
-        thigh = -stride_deg * math.cos(tau * p) - crouch_base * 0.85
-        # Knee bends slightly on weight acceptance (p~0.12), extends at push-off (p~0.42),
-        # and lifts high during mid-swing (p~0.75).
-        swing_bump = max(0.0, math.sin(tau * (p - 0.5))) ** 1.4
-        accept_bump = max(0.0, math.sin(tau * p)) * (1.0 if p < 0.35 else 0.0)
-        knee = crouch_base * 1.55 + knee_stance * accept_bump + knee_lift * swing_bump
-        # Ankle dorsiflexes slightly at heel strike, plantarflexes at toe-off (p~0.5)
-        foot = -10.0 * math.cos(tau * p) + 14.0 * max(0.0, -math.cos(tau * (p - 0.05))) - crouch_base * 0.55
-        ball = -18.0 * max(0.0, math.sin(tau * (p - 0.35))) if (0.35 < p < 0.65) else 0.0
-        return thigh, knee, foot, ball
-
-    thL, knL, ftL, blL = leg_angles(pL)
-    thR, knR, ftR, blR = leg_angles(pR)
-
-    # Vertical hip bob: lowest on double-support/down (p~0.12, 0.62), highest on passing (p~0.35, 0.85)
-    z_bob = -hip_drop - bob * math.cos(2.0 * tau * (phase - 0.12))
-    # Subtle pelvis yaw & roll
-    pelvis_yaw = 5.5 * math.cos(tau * phase)
-    pelvis_roll = 2.5 * math.sin(tau * phase)
-    # Counter-rotating upper torso
-    torso_yaw = -pelvis_yaw * 1.15
-    # Counter-swinging arms (right arm forward when left leg forward)
-    armL = arm_swing * math.cos(tau * phase)
-    armR = -arm_swing * math.cos(tau * phase)
-    elbL = arm_elbow + max(0.0, -armL) * 0.45
-    elbR = arm_elbow + max(0.0, -armR) * 0.45
-
-    pose = {
-        "pelvis": (lean * 0.25, pelvis_roll, pelvis_yaw),
-        "spine_01": (lean * 0.35, -pelvis_roll * 0.4, torso_yaw * 0.35),
-        "spine_02": (lean * 0.35, -pelvis_roll * 0.3, torso_yaw * 0.40),
-        "spine_03": (lean * 0.25, 0.0, torso_yaw * 0.25),
-        "neck_01": (-lean * 0.45, 0.0, -torso_yaw * 0.35),
-        "head": (-lean * 0.45, 0.0, -torso_yaw * 0.35),
-        "upperarm_l": (armL, 30.0, 0.0),
-        "lowerarm_l": (-elbL, 0.0, 0.0),
-        "upperarm_r": (armR, -30.0, 0.0),
-        "lowerarm_r": (-elbR, 0.0, 0.0),
-        "thigh_l": (thL, 0.0, 0.0),
-        "calf_l": (knL, 0.0, 0.0),
-        "foot_l": (ftL, 0.0, 0.0),
-        "ball_l": (blL, 0.0, 0.0),
-        "thigh_r": (thR, 0.0, 0.0),
-        "calf_r": (knR, 0.0, 0.0),
-        "foot_r": (ftR, 0.0, 0.0),
-        "ball_r": (blR, 0.0, 0.0),
-    }
-    return pose, Vector((0.0, 0.0, z_bob))
-
-
-def _eval_clip(name: str, t: float):
-    """Return (pose_dict, pelvis_world_delta) for normalized time t in [0, 1]."""
-    tau = 2.0 * math.pi
-    s = math.sin(tau * t)
-    c = math.cos(tau * t)
-    base = _base_relaxed_arms(34.0, 15.0)
-
-    if name == "idle":
-        p = _merge(base, {
-            "pelvis": (0.0, 1.0 * s, 1.5 * s),
-            "spine_01": (1.0 * s, -0.5 * s, 0.0),
-            "spine_02": (1.5 * s, 0.0, -1.0 * s),
-            "spine_03": (1.2 * s, 0.0, -1.0 * s),
-            "head": (-1.0 * s, 0.8 * math.sin(tau * t * 0.5), 2.5 * math.sin(tau * t)),
-            "thigh_l": (-2.0, 1.5, 0.0),
-            "calf_l": (4.0, 0.0, 0.0),
-            "thigh_r": (2.0, -1.5, 0.0),
-            "calf_r": (3.0, 0.0, 0.0),
-        })
-        return p, Vector((0.008 * s, 0.0, -0.006 * (1.0 - c)))
-
-    if name == "idle_alt":
-        look = 22.0 * math.sin(tau * t)
-        p = _merge(base, {
-            "pelvis": (0.0, 1.5 * s, 2.0 * s),
-            "spine_02": (2.0 * math.sin(tau * t * 2.0), 0.0, look * 0.2),
-            "neck_01": (0.0, 0.0, look * 0.4),
-            "head": (2.0 * c, 0.0, look * 0.6),
-            "upperarm_l": (4.0 * s, 32.0, 0.0),
-            "lowerarm_l": (-20.0 - 6.0 * s, 0.0, 0.0),
-            "upperarm_r": (-4.0 * s, -32.0, 0.0),
-            "lowerarm_r": (-20.0 + 6.0 * s, 0.0, 0.0),
-        })
-        return p, Vector((0.012 * s, 0.0, -0.008))
-
-    if name == "walk":
-        return _eval_gait(t, stride_deg=24.0, knee_lift=44.0, knee_stance=10.0,
-                          arm_swing=22.0, arm_elbow=18.0, lean=4.0, bob=0.022, hip_drop=0.028)
-
-    if name == "jog":
-        return _eval_gait(t, stride_deg=38.0, knee_lift=72.0, knee_stance=18.0,
-                          arm_swing=44.0, arm_elbow=68.0, lean=11.0, bob=0.042, hip_drop=0.055)
-
-    if name == "sprint":
-        return _eval_gait(t, stride_deg=52.0, knee_lift=96.0, knee_stance=22.0,
-                          arm_swing=64.0, arm_elbow=88.0, lean=20.0, bob=0.055, hip_drop=0.075)
-
-    if name == "crouch_idle":
-        p = _merge(_base_relaxed_arms(26.0, 48.0), {
-            "pelvis": (14.0, 0.0, 0.0),
-            "spine_01": (12.0 + 1.5 * s, 0.0, 0.0),
-            "spine_02": (10.0 + 1.5 * s, 0.0, 0.0),
-            "neck_01": (-12.0, 0.0, 0.0),
-            "head": (-14.0, 0.0, 2.0 * s),
-            "thigh_l": (-56.0, 4.0, 0.0),
-            "calf_l": (96.0, 0.0, 0.0),
-            "foot_l": (-34.0, 0.0, 0.0),
-            "thigh_r": (-48.0, -4.0, 0.0),
-            "calf_r": (88.0, 0.0, 0.0),
-            "foot_r": (-34.0, 0.0, 0.0),
-        })
-        return p, Vector((0.0, 0.0, -0.34 - 0.008 * s))
-
-    if name == "crouch_walk":
-        return _eval_gait(t, stride_deg=22.0, knee_lift=34.0, knee_stance=12.0,
-                          arm_swing=18.0, arm_elbow=52.0, lean=24.0, bob=0.018,
-                          hip_drop=0.33, crouch_base=42.0)
-
-    if name == "crouch_down":
-        a = 0.5 - 0.5 * math.cos(math.pi * t)
-        p_idle, d_idle = _eval_clip("idle", 0.0)
-        p_cr, d_cr = _eval_clip("crouch_idle", 0.0)
-        return _lerp_pose(p_idle, p_cr, a), d_idle.lerp(d_cr, a)
-
-    if name == "stand_up":
-        a = 0.5 - 0.5 * math.cos(math.pi * t)
-        p_cr, d_cr = _eval_clip("crouch_idle", 0.0)
-        p_idle, d_idle = _eval_clip("idle", 0.0)
-        return _lerp_pose(p_cr, p_idle, a), d_cr.lerp(d_idle, a)
-
-    if name in ("turn_left_90", "turn_right_90"):
-        sgn = 1.0 if name == "turn_left_90" else -1.0
-        bump = math.sin(math.pi * t)
-        p = _merge(base, {
-            "pelvis": (0.0, 0.0, 12.0 * sgn * bump),
-            "spine_02": (2.0 * bump, 0.0, 16.0 * sgn * bump),
-            "head": (0.0, 0.0, 20.0 * sgn * bump),
-            "thigh_l": (-18.0 * bump if sgn > 0 else -6.0 * bump, 0.0, 0.0),
-            "calf_l": (36.0 * bump if sgn > 0 else 12.0 * bump, 0.0, 0.0),
-            "thigh_r": (-18.0 * bump if sgn < 0 else -6.0 * bump, 0.0, 0.0),
-            "calf_r": (36.0 * bump if sgn < 0 else 12.0 * bump, 0.0, 0.0),
-        })
-        return p, Vector((0.0, 0.0, -0.03 * bump))
-
-    if name == "walk_start":
-        a = 0.5 - 0.5 * math.cos(math.pi * t)
-        p0, d0 = _eval_clip("idle", 0.0)
-        p1, d1 = _eval_clip("walk", 0.25)
-        return _lerp_pose(p0, p1, a), d0.lerp(d1, a)
-
-    if name == "walk_stop":
-        a = 0.5 - 0.5 * math.cos(math.pi * t)
-        p0, d0 = _eval_clip("walk", 0.0)
-        p1, d1 = _eval_clip("idle", 0.0)
-        return _lerp_pose(p0, p1, a), d0.lerp(d1, a)
-
-    if name == "jump_start":
-        # 0..0.4 dip crouch, 0.4..1.0 explosive push-off
-        if t < 0.4:
-            a = t / 0.4
-            p = _merge(_base_relaxed_arms(25.0, 45.0), {
-                "spine_01": (14.0 * a, 0.0, 0.0),
-                "spine_02": (10.0 * a, 0.0, 0.0),
-                "upperarm_l": (32.0 * a, 28.0, 0.0),
-                "upperarm_r": (32.0 * a, -28.0, 0.0),
-                "thigh_l": (-40.0 * a, 0.0, 0.0), "calf_l": (72.0 * a, 0.0, 0.0), "foot_l": (-25.0 * a, 0.0, 0.0),
-                "thigh_r": (-40.0 * a, 0.0, 0.0), "calf_r": (72.0 * a, 0.0, 0.0), "foot_r": (-25.0 * a, 0.0, 0.0),
-            })
-            return p, Vector((0.0, 0.0, -0.22 * a))
-        else:
-            a = (t - 0.4) / 0.6
-            p = _merge(_base_relaxed_arms(12.0, 35.0), {
-                "spine_02": (-6.0 * a, 0.0, 0.0),
-                "upperarm_l": (-65.0 * a, 14.0, 0.0), "lowerarm_l": (-40.0 * a, 0.0, 0.0),
-                "upperarm_r": (-55.0 * a, -14.0, 0.0), "lowerarm_r": (-35.0 * a, 0.0, 0.0),
-                "thigh_l": (-34.0 * a, 0.0, 0.0), "calf_l": (56.0 * a, 0.0, 0.0), "foot_l": (22.0 * a, 0.0, 0.0),
-                "thigh_r": (12.0 * a, 0.0, 0.0), "calf_r": (22.0 * a, 0.0, 0.0), "foot_r": (28.0 * a, 0.0, 0.0),
-            })
-            return p, Vector((0.0, 0.0, -0.22 * (1.0 - a) + 0.06 * a))
-
-    if name == "fall":
-        p = {
-            "pelvis": (6.0, 0.0, 0.0),
-            "spine_01": (4.0, 0.0, 0.0),
-            "spine_02": (4.0, 0.0, 0.0),
-            "head": (8.0, 0.0, 0.0),
-            "upperarm_l": (-42.0 + 6.0 * s, 8.0, 0.0), "lowerarm_l": (-48.0, 0.0, 0.0),
-            "upperarm_r": (-36.0 - 6.0 * s, -8.0, 0.0), "lowerarm_r": (-44.0, 0.0, 0.0),
-            "thigh_l": (-32.0 + 4.0 * s, 4.0, 0.0), "calf_l": (54.0, 0.0, 0.0), "foot_l": (16.0, 0.0, 0.0),
-            "thigh_r": (-16.0 - 4.0 * s, -4.0, 0.0), "calf_r": (34.0, 0.0, 0.0), "foot_r": (20.0, 0.0, 0.0),
-        }
-        return p, Vector((0.0, 0.0, 0.02 * s))
-
-    if name == "land":
-        bump = math.sin(math.pi * t)
-        p = _merge(base, {
-            "spine_01": (16.0 * bump, 0.0, 0.0),
-            "spine_02": (12.0 * bump, 0.0, 0.0),
-            "upperarm_l": (-18.0 * bump, 22.0, 0.0), "lowerarm_l": (-38.0 * bump - 14.0, 0.0, 0.0),
-            "upperarm_r": (-18.0 * bump, -22.0, 0.0), "lowerarm_r": (-38.0 * bump - 14.0, 0.0, 0.0),
-            "thigh_l": (-44.0 * bump, 0.0, 0.0), "calf_l": (82.0 * bump, 0.0, 0.0), "foot_l": (-28.0 * bump, 0.0, 0.0),
-            "thigh_r": (-44.0 * bump, 0.0, 0.0), "calf_r": (82.0 * bump, 0.0, 0.0), "foot_r": (-28.0 * bump, 0.0, 0.0),
-        })
-        return p, Vector((0.0, 0.0, -0.24 * bump))
-
-    if name == "interact":
-        bump = math.sin(math.pi * t)
-        p = _merge(base, {
-            "spine_02": (10.0 * bump, 0.0, -8.0 * bump),
-            "upperarm_r": (-68.0 * bump, -26.0, 0.0),
-            "lowerarm_r": (-32.0 * bump - 12.0, 0.0, 0.0),
-        })
-        return p, Vector((0.0, 0.0, -0.02 * bump))
-
-    if name == "talk":
-        g1 = math.sin(tau * t)
-        g2 = math.sin(tau * t * 2.0 + 0.6)
-        p = _merge(base, {
-            "spine_02": (3.0 + 2.0 * g1, 0.0, 5.0 * g1),
-            "head": (4.0 * g2, 3.0 * g1, 6.0 * g1),
-            "upperarm_l": (-26.0 - 12.0 * g1, 28.0, 0.0),
-            "lowerarm_l": (-68.0 - 14.0 * g2, 0.0, 0.0),
-            "upperarm_r": (-30.0 + 14.0 * g1, -28.0, 0.0),
-            "lowerarm_r": (-72.0 + 14.0 * g2, 0.0, 0.0),
-        })
-        return p, Vector((0.0, 0.0, -0.01))
-
-    if name == "pickup":
-        bump = math.sin(math.pi * t)
-        p = _merge(base, {
-            "pelvis": (16.0 * bump, 0.0, 0.0),
-            "spine_01": (22.0 * bump, 0.0, -6.0 * bump),
-            "spine_02": (22.0 * bump, 0.0, -6.0 * bump),
-            "upperarm_r": (-76.0 * bump, -24.0, 0.0),
-            "lowerarm_r": (-24.0 * bump - 10.0, 0.0, 0.0),
-            "thigh_l": (-62.0 * bump, 0.0, 0.0), "calf_l": (104.0 * bump, 0.0, 0.0), "foot_l": (-34.0 * bump, 0.0, 0.0),
-            "thigh_r": (-52.0 * bump, 0.0, 0.0), "calf_r": (94.0 * bump, 0.0, 0.0), "foot_r": (-34.0 * bump, 0.0, 0.0),
-        })
-        return p, Vector((0.0, 0.0, -0.36 * bump))
-
-    if name == "door_open":
-        bump = math.sin(math.pi * t)
-        pull = math.sin(tau * t) if t > 0.35 else 0.0
-        p = _merge(base, {
-            "spine_02": (8.0 * bump, 0.0, -14.0 * bump),
-            "upperarm_r": (-62.0 * bump, -22.0, -12.0 * pull),
-            "lowerarm_r": (-44.0 * bump - 12.0, 0.0, 0.0),
-        })
-        return p, Vector((0.0, 0.0, -0.02 * bump))
-
-    if name == "car_enter":
-        a = 0.5 - 0.5 * math.cos(math.pi * t)
-        duck = math.sin(math.pi * t)
-        p_idle, d_idle = _eval_clip("idle", 0.0)
-        p_sit, d_sit = _eval_clip("sit_drive", 0.0)
-        p = _lerp_pose(p_idle, p_sit, a)
-        p["spine_02"] = (p["spine_02"][0] + 18.0 * duck, 0.0, -16.0 * duck)
-        return p, d_idle.lerp(d_sit, a) + Vector((0.0, 0.0, -0.08 * duck))
-
-    if name == "car_exit":
-        return _eval_clip("car_enter", 1.0 - t)
-
-    if name == "sit_drive":
-        p = {
-            "pelvis": (-8.0, 0.0, 0.0),
-            "spine_01": (6.0, 0.0, 0.0),
-            "spine_02": (6.0 + 1.0 * s, 0.0, 0.0),
-            "head": (-2.0, 0.0, 3.0 * s),
-            "upperarm_l": (-56.0, 24.0, 0.0), "lowerarm_l": (-46.0, 0.0, 0.0),
-            "upperarm_r": (-56.0, -24.0, 0.0), "lowerarm_r": (-46.0, 0.0, 0.0),
-            "thigh_l": (-84.0, 4.0, 0.0), "calf_l": (82.0, 0.0, 0.0), "foot_l": (12.0, 0.0, 0.0),
-            "thigh_r": (-84.0, -4.0, 0.0), "calf_r": (82.0, 0.0, 0.0), "foot_r": (12.0, 0.0, 0.0),
-        }
-        return p, Vector((0.0, 0.0, -0.44))
-
-    if name == "hit_react":
-        bump = math.sin(math.pi * t)
-        p = _merge(base, {
-            "spine_01": (-16.0 * bump, 0.0, 12.0 * bump),
-            "spine_02": (-18.0 * bump, 0.0, 10.0 * bump),
-            "head": (-22.0 * bump, 0.0, 14.0 * bump),
-            "upperarm_l": (-24.0 * bump, 20.0, 0.0), "lowerarm_l": (-48.0 * bump - 14.0, 0.0, 0.0),
-            "upperarm_r": (-24.0 * bump, -20.0, 0.0), "lowerarm_r": (-48.0 * bump - 14.0, 0.0, 0.0),
-        })
-        return p, Vector((0.0, 0.04 * bump, -0.03 * bump))
-
-    if name == "punch":
-        # 0..0.35 windup, 0.35..0.60 strike, 0.60..1.0 recover
-        if t < 0.35:
-            a = t / 0.35
-            twist = -24.0 * a
-            arm_r = 22.0 * a
-            elb_r = 95.0 * a + 15.0
-        elif t < 0.60:
-            a = (t - 0.35) / 0.25
-            twist = -24.0 + 62.0 * a
-            arm_r = 22.0 - 110.0 * a
-            elb_r = 110.0 - 96.0 * a
-        else:
-            a = (t - 0.60) / 0.40
-            twist = 38.0 * (1.0 - a)
-            arm_r = -88.0 * (1.0 - a)
-            elb_r = 14.0 + 10.0 * a
-        p = _merge(base, {
-            "pelvis": (4.0, 0.0, twist * 0.45),
-            "spine_02": (8.0, 0.0, twist * 0.65),
-            "head": (-4.0, 0.0, -twist * 0.55),
-            "upperarm_l": (-48.0, 22.0, 0.0), "lowerarm_l": (-92.0, 0.0, 0.0),
-            "upperarm_r": (arm_r, -20.0, 0.0), "lowerarm_r": (-elb_r, 0.0, 0.0),
-            "thigh_l": (-18.0, 0.0, 0.0), "calf_l": (22.0, 0.0, 0.0),
-            "thigh_r": (14.0, 0.0, 0.0), "calf_r": (18.0, 0.0, 0.0),
-        })
-        return p, Vector((0.0, 0.0, -0.05))
-
-    if name == "work":
-        w = math.sin(tau * t * 2.0)
-        p = _merge(base, {
-            "spine_01": (12.0, 0.0, 0.0),
-            "spine_02": (10.0 + 3.0 * w, 0.0, -6.0 * w),
-            "head": (12.0, 0.0, 0.0),
-            "upperarm_l": (-46.0, 26.0, 0.0), "lowerarm_l": (-64.0, 0.0, 0.0),
-            "upperarm_r": (-52.0 - 18.0 * w, -24.0, 0.0), "lowerarm_r": (-66.0 + 24.0 * w, 0.0, 0.0),
-            "thigh_l": (-10.0, 0.0, 0.0), "calf_l": (16.0, 0.0, 0.0),
-            "thigh_r": (-10.0, 0.0, 0.0), "calf_r": (16.0, 0.0, 0.0),
-        })
-        return p, Vector((0.0, 0.0, -0.04))
-
-    if name == "wait_lean":
-        p = _merge(base, {
-            "pelvis": (-2.0, 2.5, 4.0),
-            "spine_02": (2.0 + 1.0 * s, -2.0, -4.0),
-            "head": (10.0, 0.0, 4.0 * s),
-            "upperarm_l": (-22.0, 30.0, 0.0), "lowerarm_l": (-84.0, 0.0, 0.0),
-            "upperarm_r": (-26.0, -30.0, 0.0), "lowerarm_r": (-88.0, 0.0, 0.0),
-            "thigh_l": (-6.0, 2.0, 0.0), "calf_l": (12.0, 0.0, 0.0),
-        })
-        return p, Vector((0.015, 0.0, -0.02))
-
-    if name == "react_flee_look":
-        bump = math.sin(math.pi * t)
-        p = _merge(base, {
-            "spine_02": (-8.0 * bump, 0.0, 26.0 * bump),
-            "head": (-6.0 * bump, 0.0, 34.0 * bump),
-            "upperarm_l": (-54.0 * bump, 20.0, 0.0), "lowerarm_l": (-76.0 * bump - 14.0, 0.0, 0.0),
-            "upperarm_r": (-54.0 * bump, -20.0, 0.0), "lowerarm_r": (-76.0 * bump - 14.0, 0.0, 0.0),
-            "thigh_l": (-16.0 * bump, 0.0, 0.0), "calf_l": (32.0 * bump, 0.0, 0.0),
-            "thigh_r": (-16.0 * bump, 0.0, 0.0), "calf_r": (32.0 * bump, 0.0, 0.0),
-        })
-        return p, Vector((0.0, 0.0, -0.08 * bump))
-
-    return base, Vector((0.0, 0.0, 0.0))
 
 
 def _lerp_pose(p0: dict, p1: dict, a: float) -> dict:
@@ -510,17 +208,472 @@ def _lerp_pose(p0: dict, p1: dict, a: float) -> dict:
     return out
 
 
+def _eval_gait(phase: float, stride_deg: float, back_ext_deg: float, knee_lift: float,
+               knee_stance: float, arm_swing: float, arm_elbow: float, arm_drop: float,
+               lean: float, bob: float, hip_drop: float, crouch_base: float = 0.0,
+               flight_lift: float = 0.0):
+    """Biomechanical gait cycle with distinct Walk, Run (reference sheet), and Sprint profiles."""
+    tau = 2.0 * math.pi
+    pL = phase
+    pR = (phase + 0.5) % 1.0
+
+    def leg_angles(p):
+        # Asymmetric forward drive vs backward push-off extension
+        c_val = math.cos(tau * p)
+        thigh = (-stride_deg * c_val if c_val >= 0.0 else -back_ext_deg * c_val) - crouch_base * 0.85
+        # High knee drive during swing (p in 0.55..0.95) + soft knee cushion on contact (p in 0.0..0.32)
+        swing_bump = max(0.0, math.sin(tau * (p - 0.52))) ** 1.25
+        accept_bump = max(0.0, math.sin(math.pi * (p / 0.34))) if p < 0.34 else 0.0
+        knee = crouch_base * 1.55 + knee_stance * accept_bump + knee_lift * swing_bump
+        # Ankle dorsiflexes at heel strike, plantarflexes powerfully at push-off (p~0.42..0.55)
+        foot = -12.0 * max(0.0, c_val) + 22.0 * max(0.0, -math.cos(tau * (p - 0.04))) - crouch_base * 0.50
+        ball = -22.0 * max(0.0, math.sin(tau * (p - 0.32))) if (0.32 < p < 0.62) else 0.0
+        return thigh, knee, foot, ball
+
+    thL, knL, ftL, blL = leg_angles(pL)
+    thR, knR, ftR, blR = leg_angles(pR)
+
+    # Vertical hip motion: lowest on contact cushion, highest on flight/passing
+    z_bob = -hip_drop + flight_lift * max(0.0, -math.cos(2.0 * tau * (phase - 0.14))) - bob * math.cos(2.0 * tau * (phase - 0.12))
+    pelvis_yaw = (7.5 if stride_deg > 35 else 5.0) * math.cos(tau * phase)
+    pelvis_roll = 3.2 * math.sin(tau * phase)
+    torso_yaw = -pelvis_yaw * 1.25
+
+    armL = arm_swing * math.cos(tau * phase)
+    armR = -arm_swing * math.cos(tau * phase)
+    elbL = arm_elbow + max(0.0, -armL) * 0.52
+    elbR = arm_elbow + max(0.0, -armR) * 0.52
+
+    pose = {
+        "pelvis": (lean * 0.25, pelvis_roll, pelvis_yaw),
+        "spine_01": (lean * 0.35, -pelvis_roll * 0.45, torso_yaw * 0.35),
+        "spine_02": (lean * 0.35, -pelvis_roll * 0.30, torso_yaw * 0.40),
+        "spine_03": (lean * 0.25, 0.0, torso_yaw * 0.25),
+        "neck_01": (-lean * 0.45, 0.0, -torso_yaw * 0.35),
+        "head": (-lean * 0.45, 0.0, -torso_yaw * 0.35),
+        "clavicle_l": (0.0, 3.0, torso_yaw * 0.15),
+        "upperarm_l": (armL, arm_drop, -4.0),
+        "lowerarm_l": (-elbL, 0.0, 8.0),
+        "clavicle_r": (0.0, -3.0, torso_yaw * 0.15),
+        "upperarm_r": (armR, -arm_drop, 4.0),
+        "lowerarm_r": (-elbR, 0.0, -8.0),
+        "thigh_l": (thL, 0.0, 0.0),
+        "calf_l": (knL, 0.0, 0.0),
+        "foot_l": (ftL, 0.0, 0.0),
+        "ball_l": (blL, 0.0, 0.0),
+        "thigh_r": (thR, 0.0, 0.0),
+        "calf_r": (knR, 0.0, 0.0),
+        "foot_r": (ftR, 0.0, 0.0),
+        "ball_r": (blR, 0.0, 0.0),
+    }
+    return pose, Vector((0.0, 0.0, z_bob))
+
+
+def _eval_clip(name: str, t: float):
+    """Return (pose_dict, pelvis_world_delta, curl_l, curl_r) for normalized time t in [0, 1]."""
+    tau = 2.0 * math.pi
+    s = math.sin(tau * t)
+    c = math.cos(tau * t)
+    s2 = math.sin(2.0 * tau * t)
+    base = _base_relaxed_arms(38.0, 16.0)
+
+    # --- IDLE VARIATIONS ---
+    if name == "idle":
+        # Subtle breathing, natural weight shift onto left/right hip, slight head glance
+        p = _merge(base, {
+            "pelvis": (0.0, 1.8 * s, 2.2 * s),
+            "spine_01": (1.2 * s2, -0.8 * s, -0.8 * s),
+            "spine_02": (1.8 * s2, -0.5 * s, -1.4 * s),
+            "spine_03": (1.4 * s2, 0.0, -1.0 * s),
+            "neck_01": (-0.8 * s2, 0.6 * s, 3.0 * s),
+            "head": (-1.0 * s2, 1.0 * c, 5.5 * math.sin(tau * t * 0.5)),
+            "upperarm_l": (3.0 + 1.5 * s, 38.0 - 1.2 * s2, -4.0),
+            "upperarm_r": (3.0 - 1.5 * s, -38.0 + 1.2 * s2, 4.0),
+            "thigh_l": (-3.0, 2.0, 0.0),
+            "calf_l": (5.0, 0.0, 0.0),
+            "thigh_r": (2.5, -2.0, 0.0),
+            "calf_r": (4.0, 0.0, 0.0),
+        })
+        return p, Vector((0.014 * s, 0.0, -0.008)), 0.36, 0.36
+
+    if name == "idle_alt":
+        # Classic street-idle look left/right + shoulder roll
+        look = 28.0 * math.sin(tau * t)
+        p = _merge(base, {
+            "pelvis": (0.0, 2.2 * s, 3.0 * s),
+            "spine_02": (2.2 * s2, -1.0 * s, look * 0.22),
+            "neck_01": (0.0, 0.0, look * 0.38),
+            "head": (2.5 * c, 2.0 * s, look * 0.55),
+            "upperarm_l": (5.0 * s, 36.0, -4.0),
+            "lowerarm_l": (-24.0 - 8.0 * s, 0.0, 6.0),
+            "upperarm_r": (-5.0 * s, -36.0, 4.0),
+            "lowerarm_r": (-24.0 + 8.0 * s, 0.0, -6.0),
+        })
+        return p, Vector((0.016 * s, 0.0, -0.01)), 0.38, 0.38
+
+    if name == "idle_look_watch":
+        bump = math.sin(math.pi * t)
+        p = _merge(base, {
+            "spine_02": (5.0 * bump, 0.0, 8.0 * bump),
+            "head": (18.0 * bump, 0.0, 14.0 * bump),
+            "upperarm_l": (-44.0 * bump, 30.0, -8.0),
+            "lowerarm_l": (-88.0 * bump - 16.0, 0.0, 16.0 * bump),
+        })
+        return p, Vector((0.0, 0.0, -0.01)), 0.40, 0.35
+
+    # --- LOCOMOTION: WALK / RUN / SPRINT ---
+    if name == "walk":
+        p, d = _eval_gait(t, stride_deg=25.0, back_ext_deg=22.0, knee_lift=46.0, knee_stance=10.0,
+                          arm_swing=24.0, arm_elbow=18.0, arm_drop=36.0, lean=4.5, bob=0.020, hip_drop=0.025)
+        return p, d, 0.36, 0.36
+
+    if name in ("jog", "run"):
+        # Matches attached Run reference: clear flight extension, crisp high knee drive, 90° athletic arms
+        p, d = _eval_gait(t, stride_deg=44.0, back_ext_deg=36.0, knee_lift=84.0, knee_stance=18.0,
+                          arm_swing=48.0, arm_elbow=74.0, arm_drop=32.0, lean=12.5, bob=0.036,
+                          hip_drop=0.048, flight_lift=0.055)
+        return p, d, 0.72, 0.72
+
+    if name == "sprint":
+        # Distinct aggressive sprint: 22° lean, huge stride & knee drive, pumping elbows, tight fists
+        p, d = _eval_gait(t, stride_deg=58.0, back_ext_deg=48.0, knee_lift=108.0, knee_stance=24.0,
+                          arm_swing=72.0, arm_elbow=94.0, arm_drop=28.0, lean=22.0, bob=0.046,
+                          hip_drop=0.068, flight_lift=0.078)
+        return p, d, 0.92, 0.92
+
+    if name == "walk_start":
+        a = 0.5 - 0.5 * math.cos(math.pi * t)
+        p0, d0, _, _ = _eval_clip("idle", 0.0)
+        p1, d1, _, _ = _eval_clip("walk", 0.20)
+        return _lerp_pose(p0, p1, a), d0.lerp(d1, a), 0.36, 0.36
+
+    if name == "walk_stop":
+        a = 0.5 - 0.5 * math.cos(math.pi * t)
+        p0, d0, _, _ = _eval_clip("walk", 0.0)
+        p1, d1, _, _ = _eval_clip("idle", 0.0)
+        return _lerp_pose(p0, p1, a), d0.lerp(d1, a), 0.36, 0.36
+
+    if name in ("turn_left_90", "turn_right_90"):
+        sgn = 1.0 if name == "turn_left_90" else -1.0
+        bump = math.sin(math.pi * t)
+        p = _merge(base, {
+            "pelvis": (0.0, 0.0, 14.0 * sgn * bump),
+            "spine_02": (3.0 * bump, 0.0, 18.0 * sgn * bump),
+            "head": (0.0, 0.0, 22.0 * sgn * bump),
+            "thigh_l": (-22.0 * bump if sgn > 0 else -6.0 * bump, 0.0, 0.0),
+            "calf_l": (42.0 * bump if sgn > 0 else 14.0 * bump, 0.0, 0.0),
+            "thigh_r": (-22.0 * bump if sgn < 0 else -6.0 * bump, 0.0, 0.0),
+            "calf_r": (42.0 * bump if sgn < 0 else 14.0 * bump, 0.0, 0.0),
+        })
+        return p, Vector((0.0, 0.0, -0.03 * bump)), 0.38, 0.38
+
+    # --- JUMP & LAND (Matches attached Jump reference!) ---
+    if name == "jump_start":
+        # 0..0.32 anticipation dip -> 0.32..1.0 explosive single-leg knee-drive takeoff
+        if t < 0.32:
+            a = t / 0.32
+            p = _merge(_base_relaxed_arms(30.0, 50.0), {
+                "spine_01": (16.0 * a, 0.0, 0.0),
+                "spine_02": (12.0 * a, 0.0, 0.0),
+                "upperarm_l": (36.0 * a, 32.0, 0.0),
+                "upperarm_r": (36.0 * a, -32.0, 0.0),
+                "thigh_l": (-42.0 * a, 0.0, 0.0), "calf_l": (76.0 * a, 0.0, 0.0), "foot_l": (-24.0 * a, 0.0, 0.0),
+                "thigh_r": (-42.0 * a, 0.0, 0.0), "calf_r": (76.0 * a, 0.0, 0.0), "foot_r": (-24.0 * a, 0.0, 0.0),
+            })
+            return p, Vector((0.0, 0.0, -0.22 * a)), 0.70, 0.70
+        else:
+            a = (t - 0.32) / 0.68
+            p = _merge(_base_relaxed_arms(18.0, 45.0), {
+                "spine_01": (8.0 * (1.0 - a) - 4.0 * a, 0.0, 0.0),
+                "spine_02": (6.0 * (1.0 - a) - 6.0 * a, 0.0, 0.0),
+                "upperarm_l": (-74.0 * a, 18.0, 0.0), "lowerarm_l": (-58.0 * a - 16.0, 0.0, 0.0),
+                "upperarm_r": (-64.0 * a, -18.0, 0.0), "lowerarm_r": (-50.0 * a - 16.0, 0.0, 0.0),
+                # Lead knee drives up high, trail leg extends backward at push-off
+                "thigh_l": (-62.0 * a, 0.0, 0.0), "calf_l": (88.0 * a, 0.0, 0.0), "foot_l": (18.0 * a, 0.0, 0.0),
+                "thigh_r": (24.0 * a, 0.0, 0.0), "calf_r": (22.0 * a, 0.0, 0.0), "foot_r": (36.0 * a, 0.0, 0.0),
+            })
+            return p, Vector((0.0, 0.0, -0.22 * (1.0 - a) + 0.08 * a)), 0.78, 0.78
+
+    if name == "fall":
+        # Airborne athletic tuck & reach matching Jump reference apex->descent
+        p = {
+            "pelvis": (8.0, 0.0, 0.0),
+            "spine_01": (6.0, 0.0, 0.0),
+            "spine_02": (5.0, 0.0, 0.0),
+            "head": (10.0, 0.0, 0.0),
+            "upperarm_l": (-52.0 + 7.0 * s, 14.0, 0.0), "lowerarm_l": (-56.0, 0.0, 0.0),
+            "upperarm_r": (-44.0 - 7.0 * s, -14.0, 0.0), "lowerarm_r": (-52.0, 0.0, 0.0),
+            "thigh_l": (-46.0 + 5.0 * s, 3.0, 0.0), "calf_l": (72.0, 0.0, 0.0), "foot_l": (16.0, 0.0, 0.0),
+            "thigh_r": (-18.0 - 5.0 * s, -3.0, 0.0), "calf_r": (48.0, 0.0, 0.0), "foot_r": (22.0, 0.0, 0.0),
+        }
+        return p, Vector((0.0, 0.0, 0.02 * s)), 0.65, 0.65
+
+    if name == "land":
+        # Impact absorption knee-bend + smooth stand recovery
+        bump = math.sin(math.pi * t)
+        p = _merge(base, {
+            "spine_01": (18.0 * bump, 0.0, 0.0),
+            "spine_02": (14.0 * bump, 0.0, 0.0),
+            "upperarm_l": (-22.0 * bump, 26.0, 0.0), "lowerarm_l": (-48.0 * bump - 16.0, 0.0, 0.0),
+            "upperarm_r": (-22.0 * bump, -26.0, 0.0), "lowerarm_r": (-48.0 * bump - 16.0, 0.0, 0.0),
+            "thigh_l": (-48.0 * bump, 0.0, 0.0), "calf_l": (88.0 * bump, 0.0, 0.0), "foot_l": (-28.0 * bump, 0.0, 0.0),
+            "thigh_r": (-42.0 * bump, 0.0, 0.0), "calf_r": (80.0 * bump, 0.0, 0.0), "foot_r": (-26.0 * bump, 0.0, 0.0),
+        })
+        return p, Vector((0.0, 0.0, -0.26 * bump)), 0.55, 0.55
+
+    # --- CROUCH ---
+    if name == "crouch_idle":
+        p = _merge(_base_relaxed_arms(30.0, 48.0), {
+            "pelvis": (14.0, 0.0, 0.0),
+            "spine_01": (12.0 + 1.5 * s, 0.0, 0.0),
+            "spine_02": (10.0 + 1.5 * s, 0.0, 0.0),
+            "neck_01": (-12.0, 0.0, 0.0),
+            "head": (-14.0, 0.0, 2.5 * s),
+            "thigh_l": (-56.0, 4.0, 0.0), "calf_l": (96.0, 0.0, 0.0), "foot_l": (-34.0, 0.0, 0.0),
+            "thigh_r": (-48.0, -4.0, 0.0), "calf_r": (88.0, 0.0, 0.0), "foot_r": (-34.0, 0.0, 0.0),
+        })
+        return p, Vector((0.0, 0.0, -0.34 - 0.008 * s)), 0.48, 0.48
+
+    if name == "crouch_walk":
+        p, d = _eval_gait(t, stride_deg=23.0, back_ext_deg=18.0, knee_lift=34.0, knee_stance=12.0,
+                          arm_swing=20.0, arm_elbow=54.0, arm_drop=30.0, lean=24.0, bob=0.016,
+                          hip_drop=0.33, crouch_base=42.0)
+        return p, d, 0.50, 0.50
+
+    if name == "crouch_down":
+        a = 0.5 - 0.5 * math.cos(math.pi * t)
+        p0, d0, _, _ = _eval_clip("idle", 0.0)
+        p1, d1, _, _ = _eval_clip("crouch_idle", 0.0)
+        return _lerp_pose(p0, p1, a), d0.lerp(d1, a), 0.42, 0.42
+
+    if name == "stand_up":
+        a = 0.5 - 0.5 * math.cos(math.pi * t)
+        p0, d0, _, _ = _eval_clip("crouch_idle", 0.0)
+        p1, d1, _, _ = _eval_clip("idle", 0.0)
+        return _lerp_pose(p0, p1, a), d0.lerp(d1, a), 0.42, 0.42
+
+    # --- INTERACTIONS ---
+    if name == "interact":
+        bump = math.sin(math.pi * t)
+        p = _merge(base, {
+            "spine_02": (10.0 * bump, 0.0, -10.0 * bump),
+            "upperarm_r": (-68.0 * bump, -28.0, 0.0),
+            "lowerarm_r": (-34.0 * bump - 14.0, 0.0, 0.0),
+        })
+        return p, Vector((0.0, 0.0, -0.02 * bump)), 0.35, 0.65
+
+    if name == "pickup":
+        bump = math.sin(math.pi * t)
+        p = _merge(base, {
+            "pelvis": (16.0 * bump, 0.0, 0.0),
+            "spine_01": (22.0 * bump, 0.0, -6.0 * bump),
+            "spine_02": (22.0 * bump, 0.0, -6.0 * bump),
+            "upperarm_r": (-76.0 * bump, -26.0, 0.0),
+            "lowerarm_r": (-24.0 * bump - 12.0, 0.0, 0.0),
+            "thigh_l": (-62.0 * bump, 0.0, 0.0), "calf_l": (104.0 * bump, 0.0, 0.0), "foot_l": (-34.0 * bump, 0.0, 0.0),
+            "thigh_r": (-52.0 * bump, 0.0, 0.0), "calf_r": (94.0 * bump, 0.0, 0.0), "foot_r": (-34.0 * bump, 0.0, 0.0),
+        })
+        return p, Vector((0.0, 0.0, -0.36 * bump)), 0.40, 0.80
+
+    if name == "door_open":
+        bump = math.sin(math.pi * t)
+        pull = math.sin(tau * t) if t > 0.35 else 0.0
+        p = _merge(base, {
+            "spine_02": (8.0 * bump, 0.0, -14.0 * bump),
+            "upperarm_r": (-64.0 * bump, -26.0, -12.0 * pull),
+            "lowerarm_r": (-44.0 * bump - 14.0, 0.0, 0.0),
+        })
+        return p, Vector((0.0, 0.0, -0.02 * bump)), 0.35, 0.78
+
+    if name == "door_close":
+        return _eval_clip("door_open", 1.0 - t)
+
+    if name == "sit_bench":
+        p = _merge(_base_relaxed_arms(34.0, 32.0), {
+            "pelvis": (-4.0, 0.0, 0.0),
+            "spine_01": (4.0, 0.0, 0.0),
+            "spine_02": (4.0 + 1.2 * s, 0.0, 2.0 * s),
+            "head": (-2.0, 0.0, 6.0 * s),
+            "upperarm_l": (-18.0, 32.0, 0.0), "lowerarm_l": (-46.0, 0.0, 0.0),
+            "upperarm_r": (-18.0, -32.0, 0.0), "lowerarm_r": (-46.0, 0.0, 0.0),
+            "thigh_l": (-86.0, 4.0, 0.0), "calf_l": (86.0, 0.0, 0.0), "foot_l": (4.0, 0.0, 0.0),
+            "thigh_r": (-86.0, -4.0, 0.0), "calf_r": (86.0, 0.0, 0.0), "foot_r": (4.0, 0.0, 0.0),
+        })
+        return p, Vector((0.0, 0.0, -0.44)), 0.36, 0.36
+
+    # --- COMBAT (Non-graphic melee) ---
+    if name == "combat_guard":
+        bob_g = math.sin(2.0 * tau * t)
+        p = _merge(base, {
+            "pelvis": (6.0, 0.0, -18.0),
+            "spine_01": (6.0, 0.0, -8.0),
+            "spine_02": (8.0 + 2.0 * bob_g, 0.0, -6.0),
+            "head": (-6.0, 0.0, 22.0),
+            "upperarm_l": (-56.0 + 4.0 * bob_g, 24.0, -12.0), "lowerarm_l": (-96.0, 0.0, 14.0),
+            "upperarm_r": (-48.0 - 4.0 * bob_g, -22.0, 12.0), "lowerarm_r": (-106.0, 0.0, -14.0),
+            "thigh_l": (-22.0, 4.0, 0.0), "calf_l": (28.0, 0.0, 0.0),
+            "thigh_r": (16.0, -4.0, 0.0), "calf_r": (24.0, 0.0, 0.0),
+        })
+        return p, Vector((0.0, 0.0, -0.06 - 0.012 * bob_g)), 0.96, 0.96
+
+    if name == "punch":
+        if t < 0.30:
+            a = t / 0.30
+            twist = -26.0 * a
+            arm_r = -40.0 + 58.0 * a
+            elb_r = 104.0
+        elif t < 0.56:
+            a = (t - 0.30) / 0.26
+            twist = -26.0 + 68.0 * a
+            arm_r = 18.0 - 110.0 * a
+            elb_r = 104.0 - 92.0 * a
+        else:
+            a = (t - 0.56) / 0.44
+            twist = 42.0 * (1.0 - a) - 18.0 * a
+            arm_r = -92.0 * (1.0 - a) - 48.0 * a
+            elb_r = 12.0 + 92.0 * a
+        p = _merge(base, {
+            "pelvis": (6.0, 0.0, twist * 0.45),
+            "spine_02": (10.0, 0.0, twist * 0.65),
+            "head": (-6.0, 0.0, -twist * 0.55),
+            "upperarm_l": (-54.0, 22.0, -10.0), "lowerarm_l": (-98.0, 0.0, 12.0),
+            "upperarm_r": (arm_r, -20.0, 6.0), "lowerarm_r": (-elb_r, 0.0, -6.0),
+            "thigh_l": (-22.0, 0.0, 0.0), "calf_l": (26.0, 0.0, 0.0),
+            "thigh_r": (16.0, 0.0, 0.0), "calf_r": (22.0, 0.0, 0.0),
+        })
+        return p, Vector((0.0, -0.04 * math.sin(math.pi * t), -0.06)), 0.98, 0.98
+
+    if name == "hit_react":
+        bump = math.sin(math.pi * t)
+        p = _merge(base, {
+            "spine_01": (-16.0 * bump, 0.0, 12.0 * bump),
+            "spine_02": (-18.0 * bump, 0.0, 10.0 * bump),
+            "head": (-22.0 * bump, 0.0, 14.0 * bump),
+            "upperarm_l": (-26.0 * bump, 24.0, 0.0), "lowerarm_l": (-54.0 * bump - 16.0, 0.0, 0.0),
+            "upperarm_r": (-26.0 * bump, -24.0, 0.0), "lowerarm_r": (-54.0 * bump - 16.0, 0.0, 0.0),
+        })
+        return p, Vector((0.0, 0.05 * bump, -0.03 * bump)), 0.60, 0.60
+
+    if name == "stagger":
+        bump = math.sin(math.pi * t)
+        p = _merge(base, {
+            "pelvis": (-10.0 * bump, 6.0 * s, 14.0 * bump),
+            "spine_01": (-18.0 * bump, -4.0 * s, 10.0 * bump),
+            "spine_02": (-16.0 * bump, 0.0, 8.0 * bump),
+            "head": (-14.0 * bump, 0.0, 12.0 * bump),
+            "upperarm_l": (-34.0 * bump, 16.0, 0.0), "lowerarm_l": (-46.0 * bump - 16.0, 0.0, 0.0),
+            "upperarm_r": (-28.0 * bump, -16.0, 0.0), "lowerarm_r": (-42.0 * bump - 16.0, 0.0, 0.0),
+            "thigh_l": (-18.0 * bump, 0.0, 0.0), "calf_l": (32.0 * bump, 0.0, 0.0),
+            "thigh_r": (24.0 * bump, 0.0, 0.0), "calf_r": (28.0 * bump, 0.0, 0.0),
+        })
+        return p, Vector((0.0, 0.14 * bump, -0.06 * bump)), 0.55, 0.55
+
+    # --- VEHICLES ---
+    if name == "sit_drive":
+        p = {
+            "pelvis": (-8.0, 0.0, 0.0),
+            "spine_01": (6.0, 0.0, 0.0),
+            "spine_02": (6.0 + 1.0 * s, 0.0, 0.0),
+            "head": (-2.0, 0.0, 3.0 * s),
+            "upperarm_l": (-56.0, 26.0, 0.0), "lowerarm_l": (-46.0, 0.0, 0.0),
+            "upperarm_r": (-56.0, -26.0, 0.0), "lowerarm_r": (-46.0, 0.0, 0.0),
+            "thigh_l": (-84.0, 4.0, 0.0), "calf_l": (82.0, 0.0, 0.0), "foot_l": (12.0, 0.0, 0.0),
+            "thigh_r": (-84.0, -4.0, 0.0), "calf_r": (82.0, 0.0, 0.0), "foot_r": (12.0, 0.0, 0.0),
+        }
+        return p, Vector((0.0, 0.0, -0.44)), 0.82, 0.82
+
+    if name in ("steer_left", "steer_right"):
+        sgn = 1.0 if name == "steer_left" else -1.0
+        p, d, cl, cr = _eval_clip("sit_drive", t)
+        p["spine_02"] = (6.0, 3.0 * sgn, 6.0 * sgn)
+        p["head"] = (-2.0, 0.0, 12.0 * sgn)
+        p["upperarm_l"] = (-56.0 + 10.0 * sgn, 26.0, 0.0)
+        p["upperarm_r"] = (-56.0 - 10.0 * sgn, -26.0, 0.0)
+        return p, d, cl, cr
+
+    if name == "car_enter":
+        a = 0.5 - 0.5 * math.cos(math.pi * t)
+        duck = math.sin(math.pi * t)
+        p0, d0, _, _ = _eval_clip("idle", 0.0)
+        p1, d1, _, _ = _eval_clip("sit_drive", 0.0)
+        p = _lerp_pose(p0, p1, a)
+        p["spine_02"] = (p["spine_02"][0] + 18.0 * duck, 0.0, -16.0 * duck)
+        return p, d0.lerp(d1, a) + Vector((0.0, 0.0, -0.08 * duck)), 0.55, 0.70
+
+    if name == "car_exit":
+        return _eval_clip("car_enter", 1.0 - t)
+
+    # --- NPC CONTEXTUAL ---
+    if name == "talk":
+        g1 = math.sin(tau * t)
+        g2 = math.sin(tau * t * 2.0 + 0.6)
+        p = _merge(base, {
+            "spine_02": (3.0 + 2.0 * g1, 0.0, 5.0 * g1),
+            "head": (4.0 * g2, 3.0 * g1, 6.0 * g1),
+            "upperarm_l": (-26.0 - 12.0 * g1, 30.0, 0.0), "lowerarm_l": (-68.0 - 14.0 * g2, 0.0, 0.0),
+            "upperarm_r": (-30.0 + 14.0 * g1, -30.0, 0.0), "lowerarm_r": (-72.0 + 14.0 * g2, 0.0, 0.0),
+        })
+        return p, Vector((0.0, 0.0, -0.01)), 0.30, 0.30
+
+    if name == "work":
+        w = math.sin(tau * t * 2.0)
+        p = _merge(base, {
+            "spine_01": (12.0, 0.0, 0.0),
+            "spine_02": (10.0 + 3.0 * w, 0.0, -6.0 * w),
+            "head": (12.0, 0.0, 0.0),
+            "upperarm_l": (-46.0, 28.0, 0.0), "lowerarm_l": (-64.0, 0.0, 0.0),
+            "upperarm_r": (-52.0 - 18.0 * w, -26.0, 0.0), "lowerarm_r": (-66.0 + 24.0 * w, 0.0, 0.0),
+            "thigh_l": (-10.0, 0.0, 0.0), "calf_l": (16.0, 0.0, 0.0),
+            "thigh_r": (-10.0, 0.0, 0.0), "calf_r": (16.0, 0.0, 0.0),
+        })
+        return p, Vector((0.0, 0.0, -0.04)), 0.85, 0.90
+
+    if name == "wait_lean":
+        p = _merge(base, {
+            "pelvis": (-2.0, 2.5, 4.0),
+            "spine_02": (2.0 + 1.0 * s, -2.0, -4.0),
+            "head": (10.0, 0.0, 4.0 * s),
+            "upperarm_l": (-22.0, 32.0, 0.0), "lowerarm_l": (-84.0, 0.0, 0.0),
+            "upperarm_r": (-26.0, -32.0, 0.0), "lowerarm_r": (-88.0, 0.0, 0.0),
+            "thigh_l": (-6.0, 2.0, 0.0), "calf_l": (12.0, 0.0, 0.0),
+        })
+        return p, Vector((0.015, 0.0, -0.02)), 0.42, 0.42
+
+    if name == "react_flee_look":
+        bump = math.sin(math.pi * t)
+        p = _merge(base, {
+            "spine_02": (-8.0 * bump, 0.0, 26.0 * bump),
+            "head": (-6.0 * bump, 0.0, 34.0 * bump),
+            "upperarm_l": (-54.0 * bump, 22.0, 0.0), "lowerarm_l": (-76.0 * bump - 16.0, 0.0, 0.0),
+            "upperarm_r": (-54.0 * bump, -22.0, 0.0), "lowerarm_r": (-76.0 * bump - 16.0, 0.0, 0.0),
+            "thigh_l": (-16.0 * bump, 0.0, 0.0), "calf_l": (32.0 * bump, 0.0, 0.0),
+            "thigh_r": (-16.0 * bump, 0.0, 0.0), "calf_r": (32.0 * bump, 0.0, 0.0),
+        })
+        return p, Vector((0.0, 0.0, -0.08 * bump)), 0.65, 0.65
+
+    return base, Vector((0.0, 0.0, 0.0)), 0.35, 0.35
+
+
 def generate_all_actions(arm_obj):
-    """Create Blender Actions and NLA tracks on arm_obj for all clips in ANIM_CATALOG.
-    Returns a dict of foot-slide diagnostics for locomotion clips.
-    """
+    """Create Blender Actions and NLA tracks on arm_obj for all 36 clips in ANIM_CATALOG."""
     if not arm_obj.animation_data:
         arm_obj.animation_data_create()
-    # Clear existing NLA tracks
     while len(arm_obj.animation_data.nla_tracks) > 0:
         arm_obj.animation_data.nla_tracks.remove(arm_obj.animation_data.nla_tracks[0])
 
     bpy.context.scene.render.fps = FPS
+    _reset_pose(arm_obj)
+    bpy.context.view_layer.update()
+
+    # Measure rest foot bone lowest Z so ground pinning preserves exact shoe-sole contact at Z=0
+    rest_foot_z = 999.0
+    for fname in ("foot_l", "ball_l", "foot_r", "ball_r"):
+        if fname in arm_obj.pose.bones:
+            pb = arm_obj.pose.bones[fname]
+            rest_foot_z = min(rest_foot_z, (arm_obj.matrix_world @ pb.head).z, (arm_obj.matrix_world @ pb.tail).z)
+    if rest_foot_z > 900.0:
+        rest_foot_z = 0.06
+
     diagnostics = {}
 
     for name, duration, loop, speed in ANIM_CATALOG:
@@ -528,31 +681,27 @@ def generate_all_actions(arm_obj):
         action = bpy.data.actions.new(name=name)
         arm_obj.animation_data.action = action
 
-        # Sample evenly across [0, n_frames]
         step = 2 if n_frames >= 24 else 1
         frames = list(range(0, n_frames, step))
         if frames[-1] != n_frames:
             frames.append(n_frames)
 
+        pin = name in GROUND_PIN_CLIPS
         for f in frames:
             t = float(f) / float(n_frames)
             if loop and f == n_frames:
                 t = 0.0
-            pose, delta = _eval_clip(name, t)
-            _apply_pose_dict(arm_obj, pose, delta)
+            pose, delta, curl_l, curl_r = _eval_clip(name, t)
+            _apply_pose_dict(arm_obj, pose, delta, curl_l, curl_r, pin_ground=pin, rest_foot_z=rest_foot_z)
             _keyframe_all(arm_obj, f)
 
-        # Measure foot world Y travel during stance for locomotion clips
         if speed > 0.0 and loop:
             foot_ys = []
             for f in range(0, n_frames + 1):
                 bpy.context.scene.frame_set(f)
                 bpy.context.view_layer.update()
                 pb = arm_obj.pose.bones["foot_l"]
-                world_pos = arm_obj.matrix_world @ pb.head
-                foot_ys.append(world_pos.y)
-            # During stance (0..0.45 of cycle), foot moves backward (+Y) relative to pelvis.
-            # Compare foot backward speed to authored forward speed.
+                foot_ys.append((arm_obj.matrix_world @ pb.head).y)
             stance_end = max(1, int(0.42 * n_frames))
             dy = foot_ys[stance_end] - foot_ys[0]
             dt = stance_end / float(FPS)
@@ -563,7 +712,6 @@ def generate_all_actions(arm_obj):
                 "slip_ratio": round(abs(foot_back_speed - speed) / max(0.01, speed), 3),
             }
 
-        # Push action to NLA track so glTF exporter exports every clip cleanly
         track = arm_obj.animation_data.nla_tracks.new()
         track.name = name
         strip = track.strips.new(name, 0, action)

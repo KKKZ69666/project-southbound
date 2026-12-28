@@ -191,6 +191,17 @@ func spawn_simpang87_npcs() -> void:
 			],
 			"dialogue": ["Have you climbed up to look at Tugu Milestone 87 yet?"],
 		},
+		# 13. Sitting resident on Taman Kota park bench
+		{
+			"id": "npc_eko",
+			"name": "Pak Eko",
+			"role": "resident",
+			"body": "male_heavy",
+			"pos": Vector3(19.5, 0.20, -22.0),
+			"rot_y": 0.0,
+			"behavior": NPCController.BehaviorState.SITTING,
+			"dialogue": ["Best bench in Taman Kota, RyuDX. Nice breeze under the shade trees."],
+		},
 	]
 
 	for entry in roster:

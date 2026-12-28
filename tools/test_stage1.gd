@@ -3,12 +3,15 @@ extends Node
 ## Run with: ~/tools/godot --headless --path ~/project-southbound res://tools/test_stage1.tscn
 
 const REQUIRED_ANIMS := [
-	"idle", "idle_alt", "walk", "jog", "sprint",
+	"idle", "idle_alt", "idle_look_watch",
+	"walk", "jog", "run", "sprint",
 	"crouch_idle", "crouch_walk", "crouch_down", "stand_up",
 	"turn_left_90", "turn_right_90", "walk_start", "walk_stop",
-	"jump_start", "fall", "land", "interact", "talk", "pickup",
-	"door_open", "car_enter", "car_exit", "sit_drive",
-	"hit_react", "punch", "work", "wait_lean", "react_flee_look",
+	"jump_start", "fall", "land",
+	"interact", "talk", "pickup", "door_open", "door_close", "sit_bench",
+	"combat_guard", "punch", "hit_react", "stagger",
+	"car_enter", "car_exit", "sit_drive", "steer_left", "steer_right",
+	"work", "wait_lean", "react_flee_look",
 ]
 
 var failures: Array[String] = []

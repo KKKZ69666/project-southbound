@@ -5,7 +5,7 @@
   "animations": [
     {
       "name": "idle",
-      "duration_sec": 2.4,
+      "duration_sec": 2.6,
       "loop": true,
       "authored_speed_mps": 0.0
     },
@@ -16,6 +16,12 @@
       "authored_speed_mps": 0.0
     },
     {
+      "name": "idle_look_watch",
+      "duration_sec": 2.8,
+      "loop": false,
+      "authored_speed_mps": 0.0
+    },
+    {
       "name": "walk",
       "duration_sec": 1.0,
       "loop": true,
@@ -23,115 +29,151 @@
     },
     {
       "name": "jog",
-      "duration_sec": 0.72,
+      "duration_sec": 0.7,
       "loop": true,
-      "authored_speed_mps": 3.4
+      "authored_speed_mps": 3.45
+    },
+    {
+      "name": "run",
+      "duration_sec": 0.7,
+      "loop": true,
+      "authored_speed_mps": 3.45
     },
     {
       "name": "sprint",
-      "duration_sec": 0.52,
+      "duration_sec": 0.5,
       "loop": true,
-      "authored_speed_mps": 6.0
+      "authored_speed_mps": 6.1
     },
     {
-      "name": "crouch_idle",
-      "duration_sec": 2.0,
-      "loop": true,
-      "authored_speed_mps": 0.0
-    },
-    {
-      "name": "crouch_walk",
-      "duration_sec": 1.1,
-      "loop": true,
-      "authored_speed_mps": 1.1
-    },
-    {
-      "name": "crouch_down",
-      "duration_sec": 0.36,
+      "name": "walk_start",
+      "duration_sec": 0.34,
       "loop": false,
-      "authored_speed_mps": 0.0
+      "authored_speed_mps": 1.05
     },
     {
-      "name": "stand_up",
-      "duration_sec": 0.36,
+      "name": "walk_stop",
+      "duration_sec": 0.34,
       "loop": false,
-      "authored_speed_mps": 0.0
+      "authored_speed_mps": 0.7
     },
     {
       "name": "turn_left_90",
-      "duration_sec": 0.44,
+      "duration_sec": 0.42,
       "loop": false,
       "authored_speed_mps": 0.0
     },
     {
       "name": "turn_right_90",
-      "duration_sec": 0.44,
+      "duration_sec": 0.42,
       "loop": false,
       "authored_speed_mps": 0.0
     },
     {
-      "name": "walk_start",
-      "duration_sec": 0.36,
-      "loop": false,
-      "authored_speed_mps": 1.0
-    },
-    {
-      "name": "walk_stop",
-      "duration_sec": 0.36,
-      "loop": false,
-      "authored_speed_mps": 0.7
-    },
-    {
       "name": "jump_start",
-      "duration_sec": 0.4,
+      "duration_sec": 0.42,
       "loop": false,
       "authored_speed_mps": 0.0
     },
     {
       "name": "fall",
-      "duration_sec": 0.8,
+      "duration_sec": 0.76,
       "loop": true,
       "authored_speed_mps": 0.0
     },
     {
       "name": "land",
-      "duration_sec": 0.36,
+      "duration_sec": 0.38,
       "loop": false,
       "authored_speed_mps": 0.0
     },
     {
-      "name": "interact",
-      "duration_sec": 0.9,
+      "name": "crouch_down",
+      "duration_sec": 0.34,
       "loop": false,
       "authored_speed_mps": 0.0
     },
     {
-      "name": "talk",
+      "name": "crouch_idle",
       "duration_sec": 2.2,
       "loop": true,
       "authored_speed_mps": 0.0
     },
     {
-      "name": "pickup",
-      "duration_sec": 1.1,
+      "name": "crouch_walk",
+      "duration_sec": 1.06,
+      "loop": true,
+      "authored_speed_mps": 1.15
+    },
+    {
+      "name": "stand_up",
+      "duration_sec": 0.34,
       "loop": false,
       "authored_speed_mps": 0.0
     },
     {
-      "name": "door_open",
+      "name": "interact",
       "duration_sec": 0.84,
       "loop": false,
       "authored_speed_mps": 0.0
     },
     {
+      "name": "pickup",
+      "duration_sec": 1.06,
+      "loop": false,
+      "authored_speed_mps": 0.0
+    },
+    {
+      "name": "door_open",
+      "duration_sec": 0.8,
+      "loop": false,
+      "authored_speed_mps": 0.0
+    },
+    {
+      "name": "door_close",
+      "duration_sec": 0.8,
+      "loop": false,
+      "authored_speed_mps": 0.0
+    },
+    {
+      "name": "sit_bench",
+      "duration_sec": 2.4,
+      "loop": true,
+      "authored_speed_mps": 0.0
+    },
+    {
+      "name": "combat_guard",
+      "duration_sec": 1.8,
+      "loop": true,
+      "authored_speed_mps": 0.0
+    },
+    {
+      "name": "punch",
+      "duration_sec": 0.52,
+      "loop": false,
+      "authored_speed_mps": 0.0
+    },
+    {
+      "name": "hit_react",
+      "duration_sec": 0.46,
+      "loop": false,
+      "authored_speed_mps": 0.0
+    },
+    {
+      "name": "stagger",
+      "duration_sec": 0.76,
+      "loop": false,
+      "authored_speed_mps": 0.0
+    },
+    {
       "name": "car_enter",
-      "duration_sec": 1.2,
+      "duration_sec": 1.1,
       "loop": false,
       "authored_speed_mps": 0.0
     },
     {
       "name": "car_exit",
-      "duration_sec": 1.2,
+      "duration_sec": 1.1,
       "loop": false,
       "authored_speed_mps": 0.0
     },
@@ -142,15 +184,21 @@
       "authored_speed_mps": 0.0
     },
     {
-      "name": "hit_react",
-      "duration_sec": 0.5,
-      "loop": false,
+      "name": "steer_left",
+      "duration_sec": 0.6,
+      "loop": true,
       "authored_speed_mps": 0.0
     },
     {
-      "name": "punch",
-      "duration_sec": 0.54,
-      "loop": false,
+      "name": "steer_right",
+      "duration_sec": 0.6,
+      "loop": true,
+      "authored_speed_mps": 0.0
+    },
+    {
+      "name": "talk",
+      "duration_sec": 2.2,
+      "loop": true,
       "authored_speed_mps": 0.0
     },
     {
@@ -178,7 +226,7 @@
       "file": "res://assets/characters/ryudx/ryudx.glb",
       "height_m": 1.65,
       "total_tris": 26290,
-      "size_kb": 7464.2,
+      "size_kb": 8126.4,
       "skeleton": "Skeleton3D",
       "bones": {
         "root": "Root",
@@ -204,23 +252,28 @@
       "foot_diagnostics": {
         "walk": {
           "authored_speed_mps": 1.45,
-          "measured_stance_foot_speed_mps": 1.392,
-          "slip_ratio": 0.04
+          "measured_stance_foot_speed_mps": 0.623,
+          "slip_ratio": 0.571
         },
         "jog": {
-          "authored_speed_mps": 3.4,
-          "measured_stance_foot_speed_mps": 2.93,
-          "slip_ratio": 0.138
+          "authored_speed_mps": 3.45,
+          "measured_stance_foot_speed_mps": 3.118,
+          "slip_ratio": 0.096
+        },
+        "run": {
+          "authored_speed_mps": 3.45,
+          "measured_stance_foot_speed_mps": 3.118,
+          "slip_ratio": 0.096
         },
         "sprint": {
-          "authored_speed_mps": 6.0,
-          "measured_stance_foot_speed_mps": 5.399,
+          "authored_speed_mps": 6.1,
+          "measured_stance_foot_speed_mps": 5.493,
           "slip_ratio": 0.1
         },
         "crouch_walk": {
-          "authored_speed_mps": 1.1,
-          "measured_stance_foot_speed_mps": 0.93,
-          "slip_ratio": 0.155
+          "authored_speed_mps": 1.15,
+          "measured_stance_foot_speed_mps": 0.29,
+          "slip_ratio": 0.748
         }
       }
     },
@@ -229,7 +282,7 @@
       "file": "res://assets/characters/npc/npc_male_avg.glb",
       "height_m": 1.705,
       "total_tris": 94056,
-      "size_kb": 9520.1,
+      "size_kb": 10184.3,
       "skeleton": "Skeleton3D",
       "bones": {
         "root": "Root",
@@ -263,23 +316,28 @@
       "foot_diagnostics": {
         "walk": {
           "authored_speed_mps": 1.45,
-          "measured_stance_foot_speed_mps": 1.392,
-          "slip_ratio": 0.04
+          "measured_stance_foot_speed_mps": 0.623,
+          "slip_ratio": 0.571
         },
         "jog": {
-          "authored_speed_mps": 3.4,
-          "measured_stance_foot_speed_mps": 2.93,
-          "slip_ratio": 0.138
+          "authored_speed_mps": 3.45,
+          "measured_stance_foot_speed_mps": 3.118,
+          "slip_ratio": 0.096
+        },
+        "run": {
+          "authored_speed_mps": 3.45,
+          "measured_stance_foot_speed_mps": 3.118,
+          "slip_ratio": 0.096
         },
         "sprint": {
-          "authored_speed_mps": 6.0,
-          "measured_stance_foot_speed_mps": 5.399,
+          "authored_speed_mps": 6.1,
+          "measured_stance_foot_speed_mps": 5.493,
           "slip_ratio": 0.1
         },
         "crouch_walk": {
-          "authored_speed_mps": 1.1,
-          "measured_stance_foot_speed_mps": 0.93,
-          "slip_ratio": 0.155
+          "authored_speed_mps": 1.15,
+          "measured_stance_foot_speed_mps": 0.29,
+          "slip_ratio": 0.748
         }
       }
     },
@@ -288,7 +346,7 @@
       "file": "res://assets/characters/npc/npc_male_heavy.glb",
       "height_m": 1.699,
       "total_tris": 69240,
-      "size_kb": 7428.8,
+      "size_kb": 8093.1,
       "skeleton": "Skeleton3D",
       "bones": {
         "root": "Root",
@@ -318,23 +376,28 @@
       "foot_diagnostics": {
         "walk": {
           "authored_speed_mps": 1.45,
-          "measured_stance_foot_speed_mps": 1.392,
-          "slip_ratio": 0.04
+          "measured_stance_foot_speed_mps": 0.623,
+          "slip_ratio": 0.571
         },
         "jog": {
-          "authored_speed_mps": 3.4,
-          "measured_stance_foot_speed_mps": 2.93,
-          "slip_ratio": 0.138
+          "authored_speed_mps": 3.45,
+          "measured_stance_foot_speed_mps": 3.118,
+          "slip_ratio": 0.096
+        },
+        "run": {
+          "authored_speed_mps": 3.45,
+          "measured_stance_foot_speed_mps": 3.118,
+          "slip_ratio": 0.096
         },
         "sprint": {
-          "authored_speed_mps": 6.0,
-          "measured_stance_foot_speed_mps": 5.399,
+          "authored_speed_mps": 6.1,
+          "measured_stance_foot_speed_mps": 5.493,
           "slip_ratio": 0.1
         },
         "crouch_walk": {
-          "authored_speed_mps": 1.1,
-          "measured_stance_foot_speed_mps": 0.93,
-          "slip_ratio": 0.155
+          "authored_speed_mps": 1.15,
+          "measured_stance_foot_speed_mps": 0.29,
+          "slip_ratio": 0.748
         }
       }
     },
@@ -343,7 +406,7 @@
       "file": "res://assets/characters/npc/npc_female_avg.glb",
       "height_m": 1.478,
       "total_tris": 69598,
-      "size_kb": 7091.7,
+      "size_kb": 7764.1,
       "skeleton": "Skeleton3D",
       "bones": {
         "root": "Root",
@@ -375,23 +438,28 @@
       "foot_diagnostics": {
         "walk": {
           "authored_speed_mps": 1.45,
-          "measured_stance_foot_speed_mps": 1.392,
-          "slip_ratio": 0.04
+          "measured_stance_foot_speed_mps": 0.623,
+          "slip_ratio": 0.571
         },
         "jog": {
-          "authored_speed_mps": 3.4,
-          "measured_stance_foot_speed_mps": 2.93,
-          "slip_ratio": 0.138
+          "authored_speed_mps": 3.45,
+          "measured_stance_foot_speed_mps": 3.118,
+          "slip_ratio": 0.096
+        },
+        "run": {
+          "authored_speed_mps": 3.45,
+          "measured_stance_foot_speed_mps": 3.118,
+          "slip_ratio": 0.096
         },
         "sprint": {
-          "authored_speed_mps": 6.0,
-          "measured_stance_foot_speed_mps": 5.399,
+          "authored_speed_mps": 6.1,
+          "measured_stance_foot_speed_mps": 5.493,
           "slip_ratio": 0.1
         },
         "crouch_walk": {
-          "authored_speed_mps": 1.1,
-          "measured_stance_foot_speed_mps": 0.93,
-          "slip_ratio": 0.155
+          "authored_speed_mps": 1.15,
+          "measured_stance_foot_speed_mps": 0.29,
+          "slip_ratio": 0.748
         }
       }
     }

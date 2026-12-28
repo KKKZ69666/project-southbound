@@ -25,7 +25,7 @@ func execute(player: Node3D) -> void:
 	is_open = not is_open
 	_refresh_verb()
 	if player.has_method("play_action_animation"):
-		player.play_action_animation("door_open")
+		player.play_action_animation("door_open" if is_open else "door_close")
 	if _tween and _tween.is_running():
 		_tween.kill()
 	_tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
