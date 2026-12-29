@@ -17,6 +17,7 @@ var veg_density: float = 0.85
 var veg_vis_dist: float = 200.0
 
 var _check_timer: float = 0.0
+var _load_queue: Array[Vector2i] = []
 
 func _ready() -> void:
 	GameSettings.graphics_preset_changed.connect(_on_graphics_preset_changed)
@@ -25,6 +26,12 @@ func _ready() -> void:
 	force_update_for_position(Vector3.ZERO)
 
 func _process(delta: float) -> void:
+	# Drain at most 1 queued chunk per frame during normal traversal to eliminate streaming stutter!
+	if not _load_queue.is_empty():
+		var next_c: Vector2i = _load_queue.pop_front()
+		if not loaded_chunks.has(next_c):
+			_load_chunk(next_c)
+
 	if not player or not is_instance_valid(player):
 		return
 	_check_timer -= delta
@@ -34,7 +41,7 @@ func _process(delta: float) -> void:
 	var pc := world_to_chunk(player.global_position)
 	if pc != current_player_chunk:
 		current_player_chunk = pc
-		_sync_chunks_around(pc)
+		_sync_chunks_around(pc, false)
 
 func world_to_chunk(pos: Vector3) -> Vector2i:
 	var s := TerrainSampler.CHUNK_SIZE
@@ -44,12 +51,14 @@ func world_to_chunk(pos: Vector3) -> Vector2i:
 
 func force_update_for_position(pos: Vector3) -> void:
 	current_player_chunk = world_to_chunk(pos)
-	_sync_chunks_around(current_player_chunk)
+	_load_queue.clear()
+	_sync_chunks_around(current_player_chunk, true)
 
-func _sync_chunks_around(center: Vector2i) -> void:
-	# 1. Load chunks within load_radius (clamped to valid 5x5 grid)
+func _sync_chunks_around(center: Vector2i, immediate: bool = true) -> void:
+	# 1. Load or queue chunks within load_radius (closest-first!)
 	var needed: Dictionary = {}
 	needed[Vector2i(0, 0)] = true # Stage 1 Simpang 87 Core stays persistently loaded
+	var missing: Array[Vector2i] = []
 	for dz in range(-load_radius, load_radius + 1):
 		for dx in range(-load_radius, load_radius + 1):
 			var c := Vector2i(center.x + dx, center.y + dz)
@@ -58,8 +67,22 @@ func _sync_chunks_around(center: Vector2i) -> void:
 			if c.y < TerrainSampler.CHUNK_MIN or c.y > TerrainSampler.CHUNK_MAX:
 				continue
 			needed[c] = true
-			if not loaded_chunks.has(c):
+			if not loaded_chunks.has(c) and not _load_queue.has(c):
+				missing.append(c)
+
+	missing.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return a.distance_squared_to(center) < b.distance_squared_to(center)
+	)
+	if immediate:
+		for c in missing:
+			_load_chunk(c)
+	else:
+		# Load immediate player chunk right away so ground collision is always ready; queue outer rings
+		for c in missing:
+			if c == center:
 				_load_chunk(c)
+			else:
+				_load_queue.append(c)
 
 	# 2. Unload chunks beyond unload_radius (never unloading core (0,0))
 	var to_unload: Array[Vector2i] = []

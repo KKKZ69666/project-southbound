@@ -97,10 +97,14 @@ func _ready() -> void:
 	_last_pos = global_position
 	GameEvents.dialogue_closed.connect(_on_dialogue_closed)
 
+var _cached_player: Node3D
+var _lod_tick_accum: float = 0.0
+
 func _physics_process(delta: float) -> void:
-	# 3-tier Android Animation LOD & distance-based AI update throttling
-	var player := get_tree().get_first_node_in_group("player") as Node3D
-	var dist_to_player := global_position.distance_to(player.global_position) if player else 0.0
+	# 3-tier Android Animation LOD & distance-based AI/physics throttling
+	if not _cached_player or not is_instance_valid(_cached_player):
+		_cached_player = get_tree().get_first_node_in_group("player") as Node3D
+	var dist_to_player := global_position.distance_to(_cached_player.global_position) if _cached_player else 0.0
 	if animator:
 		if dist_to_player > 58.0:
 			animator.set_lod_tier(2)
@@ -108,8 +112,16 @@ func _physics_process(delta: float) -> void:
 			animator.set_lod_tier(1)
 		else:
 			animator.set_lod_tier(0)
+	if _obstacle_ray:
+		_obstacle_ray.enabled = (dist_to_player <= 30.0)
 	if dist_to_player > 75.0:
 		return
+	if dist_to_player > 32.0:
+		_lod_tick_accum += delta
+		if _lod_tick_accum < 0.066:
+			return
+		delta = _lod_tick_accum
+		_lod_tick_accum = 0.0
 
 	# Gravity
 	var grav := float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)) * 1.5

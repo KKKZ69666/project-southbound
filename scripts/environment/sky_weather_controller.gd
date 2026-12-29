@@ -198,7 +198,9 @@ func _setup_rain_emitter() -> void:
 	rain_particles.draw_pass_1 = streak
 	add_child(rain_particles)
 
-func _process(_delta: float) -> void:
+var _lighting_accum: float = 0.0
+
+func _process(delta: float) -> void:
 	if time_manager:
 		time_manager.set_paused(not cycle_enabled)
 		time_of_day = time_manager.total_hours
@@ -210,7 +212,10 @@ func _process(_delta: float) -> void:
 		if ambient_particles:
 			var nf := 1.0 if (time_of_day >= 19.0 or time_of_day < 5.0) else 0.0
 			ambient_particles.update_for_context(pos, weather_manager.current_region, weather_manager.rain_intensity, nf)
-	_update_lighting()
+	_lighting_accum += delta
+	if _lighting_accum >= 0.10:
+		_lighting_accum = 0.0
+		_update_lighting()
 
 func set_time_preset(preset: String) -> void:
 	if not time_manager:

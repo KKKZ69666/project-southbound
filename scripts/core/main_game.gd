@@ -59,3 +59,8 @@ func _ready() -> void:
 	hud.bind_world(player, camera_rig)
 	if world_builder.sky_weather:
 		hud.bind_environment(world_builder.sky_weather)
+
+func _exit_tree() -> void:
+	MaterialLibrary.clear_cache()
+	VegetationScatter.clear_cache()
+	BuildingFactory.clear_cache()

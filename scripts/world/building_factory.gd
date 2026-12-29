@@ -4,61 +4,92 @@ extends RefCounted
 ## Builds detailed, non-boxy structures with foundations, eaves, framed/glowing night windows,
 ## storefronts, balconies, canopies, roofs, smokestacks, fences, and solid collision.
 
+static var _box_cache: Dictionary = {}
+static var _cyl_cache: Dictionary = {}
+
+static func clear_cache() -> void:
+	_box_cache.clear()
+	_cyl_cache.clear()
+
+static func _get_box_mesh(size: Vector3) -> BoxMesh:
+	var key := "%.2f_%.2f_%.2f" % [size.x, size.y, size.z]
+	if _box_cache.has(key):
+		return _box_cache[key]
+	var bm := BoxMesh.new()
+	bm.size = size
+	_box_cache[key] = bm
+	return bm
+
+static func _get_cyl_mesh(top_r: float, bot_r: float, height: float, segs: int) -> CylinderMesh:
+	var key := "%.2f_%.2f_%.2f_%d" % [top_r, bot_r, height, segs]
+	if _cyl_cache.has(key):
+		return _cyl_cache[key]
+	var cm := CylinderMesh.new()
+	cm.top_radius = top_r
+	cm.bottom_radius = bot_r
+	cm.height = height
+	cm.radial_segments = segs
+	_cyl_cache[key] = cm
+	return cm
+
 static func _add_box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material,
 		with_collision: bool = true, rot_y_deg: float = 0.0) -> Node3D:
-	var root: Node3D
+	var mi := MeshInstance3D.new()
+	mi.mesh = _get_box_mesh(size)
+	mi.material_override = mat
+	# Only structural/colliding building shells cast shadows; decorative trims/windows skip shadow pass!
+	var is_major := with_collision or (size.x * size.y * size.z > 12.0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if is_major else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = 360.0 if is_major else 175.0
+	mi.visibility_range_end_margin = 16.0
+
 	if with_collision:
 		var body := StaticBody3D.new()
 		body.collision_layer = 1
 		body.collision_mask = 0
+		body.position = pos
+		body.rotation_degrees.y = rot_y_deg
 		var col := CollisionShape3D.new()
 		var shape := BoxShape3D.new()
 		shape.size = size
 		col.shape = shape
 		body.add_child(col)
-		root = body
+		body.add_child(mi)
+		parent.add_child(body)
+		return body
 	else:
-		root = Node3D.new()
-	root.position = pos
-	root.rotation_degrees.y = rot_y_deg
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	mi.mesh = bm
-	mi.material_override = mat
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	root.add_child(mi)
-	parent.add_child(root)
-	return root
+		mi.position = pos
+		mi.rotation_degrees.y = rot_y_deg
+		parent.add_child(mi)
+		return mi
 
 static func _add_cyl(parent: Node3D, top_r: float, bot_r: float, height: float, pos: Vector3,
 		mat: Material, with_collision: bool = false, segs: int = 10) -> Node3D:
-	var root: Node3D
+	var mi := MeshInstance3D.new()
+	mi.mesh = _get_cyl_mesh(top_r, bot_r, height, segs)
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if with_collision else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = 320.0 if with_collision else 170.0
+	mi.visibility_range_end_margin = 14.0
+
 	if with_collision:
 		var body := StaticBody3D.new()
 		body.collision_layer = 1
 		body.collision_mask = 0
+		body.position = pos
 		var col := CollisionShape3D.new()
 		var shape := CylinderShape3D.new()
 		shape.radius = maxf(top_r, bot_r)
 		shape.height = height
 		col.shape = shape
 		body.add_child(col)
-		root = body
+		body.add_child(mi)
+		parent.add_child(body)
+		return body
 	else:
-		root = Node3D.new()
-	root.position = pos
-	var mi := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = top_r
-	cm.bottom_radius = bot_r
-	cm.height = height
-	cm.radial_segments = segs
-	mi.mesh = cm
-	mi.material_override = mat
-	root.add_child(mi)
-	parent.add_child(root)
-	return root
+		mi.position = pos
+		parent.add_child(mi)
+		return mi
 
 # ============================================================================
 # 1. DOWNTOWN MEDIUM/HIGH-RISE OFFICE TOWER (Skyline landmark)

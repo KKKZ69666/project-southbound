@@ -28,6 +28,9 @@ const PROP_PATHS := {
 
 static var _mesh_cache: Dictionary = {}
 
+static func clear_cache() -> void:
+	_mesh_cache.clear()
+
 static func _get_prop_parts(key: String) -> Array:
 	if _mesh_cache.has(key):
 		return _mesh_cache[key]

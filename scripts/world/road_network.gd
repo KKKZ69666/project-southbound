@@ -87,12 +87,15 @@ static func build_road_strip(parent: Node3D, p0: Vector3, p1: Vector3, width: fl
 	holder.add_child(sb)
 
 	# Double yellow centerlines on main avenues (>= 10m), dashed yellow on secondary roads
+	# Stage 3.2: Batched into a single MultiMeshInstance3D (reduces ~60 draw calls/strip to 1)
 	if not is_dirt:
 		var yellow := MaterialLibrary.get_flat(Color(0.86, 0.66, 0.16), 0.78)
 		var dash_count := int(total_len / 9.0)
 		var yaw := atan2(fwd.x, fwd.y)
 		var is_wide := width >= 10.0
 		var offsets: Array = [-0.22, 0.22] if is_wide else [0.0]
+		var dash_xforms: Array[Transform3D] = []
+		var rot_basis := Basis(Vector3.UP, yaw)
 		for k in range(1, dash_count):
 			var t := float(k) / float(dash_count)
 			var cx := lerpf(p0.x, p1.x, t)
@@ -100,26 +103,42 @@ static func build_road_strip(parent: Node3D, p0: Vector3, p1: Vector3, width: fl
 			var cy := TerrainSampler.get_height(cx, cz) + 0.165
 			for off_val in offsets:
 				var off: float = float(off_val)
-				var dash := MeshInstance3D.new()
-				var bm := BoxMesh.new()
-				bm.size = Vector3(0.14 if is_wide else 0.20, 0.02, 7.6 if is_wide else 3.8)
-				dash.mesh = bm
-				dash.material_override = yellow
-				dash.position = Vector3(cx + right.x * off, cy, cz + right.y * off)
-				dash.rotation.y = yaw
-				dash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				holder.add_child(dash)
+				dash_xforms.append(Transform3D(rot_basis, Vector3(cx + right.x * off, cy, cz + right.y * off)))
+		if not dash_xforms.is_empty():
+			var bm := BoxMesh.new()
+			bm.size = Vector3(0.14 if is_wide else 0.20, 0.02, 7.6 if is_wide else 3.8)
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = bm
+			mm.instance_count = dash_xforms.size()
+			for idx in range(dash_xforms.size()):
+				mm.set_instance_transform(idx, dash_xforms[idx])
+			var mmi := MultiMeshInstance3D.new()
+			mmi.name = "RoadDashesMM"
+			mmi.multimesh = mm
+			mmi.material_override = yellow
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mmi.visibility_range_end = 240.0
+			holder.add_child(mmi)
 
 	# Raised urban sidewalks along both edges, gapped cleanly at cross-street intersections
+	# Stage 3.2: Batched into 2 MultiMeshInstance3Ds (sidewalk + curb) & 1 StaticBody3D
 	if with_sidewalks and not is_dirt:
 		var sw_mat := MaterialLibrary.get_pbr("sidewalk", Vector3(0.32, 0.32, 0.32), Color(0.74, 0.71, 0.66), 0.88)
 		var curb_mat := MaterialLibrary.get_pbr("concrete", Vector3(0.42, 0.42, 0.42), Color(0.62, 0.60, 0.56), 0.86)
 		var yaw := atan2(fwd.x, fwd.y)
+		var rot_basis := Basis(Vector3.UP, yaw)
 		var is_ns := absf(fwd.y) > absf(fwd.x)
 		var cross_coords: Array = [-396.0, -264.0, -144.0, -64.0, 0.0, 64.0, 144.0] if is_ns else [-396.0, -264.0, -132.0, -64.0, 0.0, 64.0, 132.0, 264.0, 396.0]
 		var sw_segs := maxi(8, int(total_len / 8.0))
 		var seg_len := total_len / float(sw_segs)
+		var sw_size := Vector3(2.9, 0.20, seg_len + 0.15)
+		var curb_size := Vector3(0.24, 0.22, seg_len + 0.15)
+		var sw_xforms: Array[Transform3D] = []
+		var curb_xforms: Array[Transform3D] = []
 		for side in [-1.0, 1.0]:
+			var side_f := float(side)
+			var curb_local_off := rot_basis * Vector3(-side_f * 1.35, 0.01, 0.0)
 			for i in range(sw_segs):
 				var t := (float(i) + 0.5) / float(sw_segs)
 				var mid_x := lerpf(p0.x, p1.x, t)
@@ -135,36 +154,58 @@ static func build_road_strip(parent: Node3D, p0: Vector3, p1: Vector3, width: fl
 						break
 				if hits_cross:
 					continue
-				var cx := mid_x + right.x * float(side) * (half_w + 1.55)
-				var cz := mid_z + right.y * float(side) * (half_w + 1.55)
+				var cx := mid_x + right.x * side_f * (half_w + 1.55)
+				var cz := mid_z + right.y * side_f * (half_w + 1.55)
 				var cy := TerrainSampler.get_height(cx, cz) + 0.11
-				var sw_body := StaticBody3D.new()
-				sw_body.collision_layer = 1
-				sw_body.collision_mask = 0
-				sw_body.position = Vector3(cx, cy, cz)
-				sw_body.rotation.y = yaw
+				var sw_pos := Vector3(cx, cy, cz)
+				sw_xforms.append(Transform3D(rot_basis, sw_pos))
+				curb_xforms.append(Transform3D(rot_basis, sw_pos + curb_local_off))
+
+		if not sw_xforms.is_empty():
+			var sbm := BoxMesh.new()
+			sbm.size = sw_size
+			var sw_mm := MultiMesh.new()
+			sw_mm.transform_format = MultiMesh.TRANSFORM_3D
+			sw_mm.mesh = sbm
+			sw_mm.instance_count = sw_xforms.size()
+			for idx in range(sw_xforms.size()):
+				sw_mm.set_instance_transform(idx, sw_xforms[idx])
+			var sw_mmi := MultiMeshInstance3D.new()
+			sw_mmi.name = "SidewalksMM"
+			sw_mmi.multimesh = sw_mm
+			sw_mmi.material_override = sw_mat
+			sw_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			sw_mmi.visibility_range_end = 280.0
+			holder.add_child(sw_mmi)
+
+			var cbm := BoxMesh.new()
+			cbm.size = curb_size
+			var curb_mm := MultiMesh.new()
+			curb_mm.transform_format = MultiMesh.TRANSFORM_3D
+			curb_mm.mesh = cbm
+			curb_mm.instance_count = curb_xforms.size()
+			for idx in range(curb_xforms.size()):
+				curb_mm.set_instance_transform(idx, curb_xforms[idx])
+			var curb_mmi := MultiMeshInstance3D.new()
+			curb_mmi.name = "CurbsMM"
+			curb_mmi.multimesh = curb_mm
+			curb_mmi.material_override = curb_mat
+			curb_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			curb_mmi.visibility_range_end = 220.0
+			holder.add_child(curb_mmi)
+
+			var sw_body := StaticBody3D.new()
+			sw_body.name = "SidewalksBody"
+			sw_body.collision_layer = 1
+			sw_body.collision_mask = 0
+			var shared_box := BoxShape3D.new()
+			shared_box.size = sw_size
+			for xf in sw_xforms:
 				var sc := CollisionShape3D.new()
-				var sbox := BoxShape3D.new()
-				sbox.size = Vector3(2.9, 0.20, seg_len + 0.15)
-				sc.shape = sbox
+				sc.shape = shared_box
+				sc.transform = xf
 				sw_body.add_child(sc)
-				var smi := MeshInstance3D.new()
-				var sbm := BoxMesh.new()
-				sbm.size = sbox.size
-				smi.mesh = sbm
-				smi.material_override = sw_mat
-				smi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				sw_body.add_child(smi)
-				# Crisp curb edge facing the road
-				var cmi := MeshInstance3D.new()
-				var cbm := BoxMesh.new()
-				cbm.size = Vector3(0.24, 0.22, seg_len + 0.15)
-				cmi.mesh = cbm
-				cmi.material_override = curb_mat
-				cmi.position = Vector3(-float(side) * 1.35, 0.01, 0.0)
-				cmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				sw_body.add_child(cmi)
-				holder.add_child(sw_body)
+			holder.add_child(sw_body)
 
 	return holder
 

@@ -402,6 +402,9 @@ func _step_player_driving(delta: float) -> void:
 	if audio:
 		audio.update_state(speed_abs / max_spd, throttle, is_braking)
 
+var _ai_ray_timer: float = 0.0
+var _ai_blocked_cached: bool = false
+
 func _step_npc_traffic(delta: float) -> void:
 	# Android optimization: throttle updates for distant traffic (>115m)
 	var cam := get_viewport().get_camera_3d()
@@ -414,7 +417,11 @@ func _step_npc_traffic(delta: float) -> void:
 			delta = _ai_tick_accum
 			_ai_tick_accum = 0.0
 
-	var blocked := _check_ai_obstacle_ahead()
+	_ai_ray_timer -= delta
+	if _ai_ray_timer <= 0.0:
+		_ai_ray_timer = 0.12
+		_ai_blocked_cached = _check_ai_obstacle_ahead()
+	var blocked := _ai_blocked_cached
 	var desired_spd := 0.0 if blocked else ai_target_speed
 	is_braking = blocked or (current_speed > desired_spd + 1.5)
 	var rate := float(spec["brake"]) * 0.85 if blocked else float(spec["accel"]) * 0.55

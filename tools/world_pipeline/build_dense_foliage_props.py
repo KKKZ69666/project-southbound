@@ -35,11 +35,12 @@ def make_bark_mat(name: str, tint=(0.48, 0.38, 0.28)):
     nt.links.new(bsdf.outputs["BSDF"], out.inputs["Surface"])
     bsdf.inputs["Roughness"].default_value = 0.92
     img_path = os.path.join(TEX_DIR, "bark", "albedo.jpg")
-    nrm_path = os.path.join(TEX_DIR, "bark", "normal.jpg")
+    nrm_256 = os.path.join(TEX_DIR, "bark", "normal_256.jpg")
+    nrm_path = nrm_256 if os.path.exists(nrm_256) else os.path.join(TEX_DIR, "bark", "normal.jpg")
     if os.path.exists(img_path):
         img = bpy.data.images.load(img_path, check_existing=True)
-        if img.size[0] > 512:
-            img.scale(512, 512)
+        if img.size[0] > 256:
+            img.scale(256, 256)
         img.pack()
         tex = nt.nodes.new("ShaderNodeTexImage")
         tex.image = img
@@ -54,8 +55,8 @@ def make_bark_mat(name: str, tint=(0.48, 0.38, 0.28)):
         bsdf.inputs["Base Color"].default_value = (*tint, 1.0)
     if os.path.exists(nrm_path):
         nimg = bpy.data.images.load(nrm_path, check_existing=True)
-        if nimg.size[0] > 512:
-            nimg.scale(512, 512)
+        if nimg.size[0] > 256:
+            nimg.scale(256, 256)
         nimg.colorspace_settings.name = "Non-Color"
         nimg.pack()
         ntex = nt.nodes.new("ShaderNodeTexImage")

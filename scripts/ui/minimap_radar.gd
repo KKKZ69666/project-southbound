@@ -10,8 +10,14 @@ func _ready() -> void:
 	custom_minimum_size = Vector2(138, 138)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-func _process(_delta: float) -> void:
-	if visible:
+var _redraw_accum: float = 0.0
+
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	_redraw_accum += delta
+	if _redraw_accum >= 0.066:
+		_redraw_accum = 0.0
 		queue_redraw()
 
 func _draw() -> void:

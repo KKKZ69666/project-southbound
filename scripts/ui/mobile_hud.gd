@@ -644,6 +644,15 @@ func _build_pause_panel() -> void:
 	)
 	vb.add_child(fps_chk)
 
+	var drs_chk := CheckButton.new()
+	drs_chk.text = "Dynamic Resolution (Android)"
+	drs_chk.button_pressed = GameSettings.dynamic_resolution
+	drs_chk.toggled.connect(func(on: bool):
+		GameSettings.set_dynamic_resolution(on)
+		_on_notification_requested("Dynamic Resolution: %s" % ("ON" if on else "OFF"), 2.0)
+	)
+	vb.add_child(drs_chk)
+
 	var resume_btn := Button.new()
 	resume_btn.text = "Resume Game"
 	resume_btn.custom_minimum_size = Vector2(0, 40)
