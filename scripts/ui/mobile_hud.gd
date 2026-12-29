@@ -176,17 +176,15 @@ func _build_ui() -> void:
 	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_bar.add_child(name_lbl)
 
-	var cam_btn := Button.new()
-	cam_btn.text = "CAM"
-	cam_btn.custom_minimum_size = Vector2(54, 34)
-	_style_action_button(cam_btn, Color(0.55, 0.72, 0.90), 10)
+	var cam_btn := HudActionButton.new()
+	cam_btn.custom_minimum_size = Vector2(68, 34)
+	cam_btn.setup("cam", "", Color(0.42, 0.76, 0.96), false)
 	cam_btn.pressed.connect(func(): PlayerInput.trigger_touch_zoom())
 	top_bar.add_child(cam_btn)
 
-	var pause_btn := Button.new()
-	pause_btn.text = "II"
+	var pause_btn := HudActionButton.new()
 	pause_btn.custom_minimum_size = Vector2(42, 34)
-	_style_action_button(pause_btn, Color(0.92, 0.76, 0.34), 10)
+	pause_btn.setup("pause", "", Color(0.96, 0.78, 0.30), false)
 	pause_btn.pressed.connect(_toggle_pause)
 	top_bar.add_child(pause_btn)
 
@@ -235,57 +233,54 @@ func _build_ui() -> void:
 	_interact_btn.anchor_right = 0.5
 	_interact_btn.anchor_top = 1.0
 	_interact_btn.anchor_bottom = 1.0
-	_interact_btn.offset_left = -150
-	_interact_btn.offset_right = 150
+	_interact_btn.offset_left = -165
+	_interact_btn.offset_right = 165
 	_interact_btn.offset_top = -94
-	_interact_btn.offset_bottom = -40
-	_style_action_button(_interact_btn, Color(1.0, 0.80, 0.28), 18)
+	_interact_btn.offset_bottom = -38
+	_style_action_button(_interact_btn, Color(1.0, 0.80, 0.28), 24)
+	_interact_btn.add_theme_font_size_override("font_size", 16)
 	_interact_btn.pressed.connect(func(): PlayerInput.trigger_touch_interact())
 	_gameplay_root.add_child(_interact_btn)
 
-	# Bottom-Right: Action Buttons Cluster (Jump, Sprint, Crouch, Jab) — zero overlap
+	# Bottom-Right: Sleek Tactile Action Buttons Cluster (Jump, Sprint, Crouch, Jab) — zero overlap
 	var act := Control.new()
 	act.anchor_left = 1.0
 	act.anchor_top = 1.0
 	act.anchor_right = 1.0
 	act.anchor_bottom = 1.0
-	act.offset_left = -240
-	act.offset_top = -220
+	act.offset_left = -252
+	act.offset_top = -232
 	act.offset_right = -18
 	act.offset_bottom = -18
 	act.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_gameplay_root.add_child(act)
 
-	var jump_btn := Button.new()
-	jump_btn.text = "JUMP"
-	jump_btn.position = Vector2(138, 122)
-	jump_btn.size = Vector2(76, 76)
-	_style_action_button(jump_btn, Color(0.36, 0.82, 0.54), 38)
+	var jump_btn := HudActionButton.new()
+	jump_btn.position = Vector2(142, 124)
+	jump_btn.size = Vector2(82, 82)
+	jump_btn.setup("jump", "JUMP", Color(0.28, 0.86, 0.54), true)
 	jump_btn.pressed.connect(func(): PlayerInput.trigger_touch_jump())
 	act.add_child(jump_btn)
 
-	_sprint_btn = Button.new()
-	_sprint_btn.text = "SPRINT"
-	_sprint_btn.position = Vector2(142, 34)
-	_sprint_btn.size = Vector2(72, 72)
-	_style_action_button(_sprint_btn, Color(0.95, 0.72, 0.24), 36)
+	_sprint_btn = HudActionButton.new()
+	_sprint_btn.position = Vector2(148, 28)
+	_sprint_btn.size = Vector2(74, 74)
+	(_sprint_btn as HudActionButton).setup("sprint", "SPRINT", Color(0.98, 0.74, 0.22), true)
 	_sprint_btn.button_down.connect(func(): PlayerInput.touch_sprint_held = true)
 	_sprint_btn.button_up.connect(func(): PlayerInput.touch_sprint_held = false)
 	act.add_child(_sprint_btn)
 
-	var crouch_btn := Button.new()
-	crouch_btn.text = "CROUCH"
-	crouch_btn.position = Vector2(46, 134)
-	crouch_btn.size = Vector2(76, 60)
-	_style_action_button(crouch_btn, Color(0.56, 0.70, 0.90), 22)
+	var crouch_btn := HudActionButton.new()
+	crouch_btn.position = Vector2(44, 134)
+	crouch_btn.size = Vector2(74, 74)
+	crouch_btn.setup("crouch", "CROUCH", Color(0.42, 0.74, 0.98), true)
 	crouch_btn.pressed.connect(func(): PlayerInput.trigger_touch_crouch())
 	act.add_child(crouch_btn)
 
-	var jab_btn := Button.new()
-	jab_btn.text = "JAB"
-	jab_btn.position = Vector2(54, 52)
-	jab_btn.size = Vector2(68, 68)
-	_style_action_button(jab_btn, Color(0.90, 0.36, 0.32), 34)
+	var jab_btn := HudActionButton.new()
+	jab_btn.position = Vector2(50, 44)
+	jab_btn.size = Vector2(72, 72)
+	jab_btn.setup("jab", "JAB", Color(0.94, 0.34, 0.30), true)
 	jab_btn.pressed.connect(func(): PlayerInput.trigger_touch_attack())
 	act.add_child(jab_btn)
 

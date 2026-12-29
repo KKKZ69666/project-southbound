@@ -246,9 +246,15 @@ static func scatter_for_chunk(parent: Node3D, coord: Vector2i, exclusion_rects: 
 
 		if g_key == "":
 			continue
-		var yaw := rng.randf_range(0.0, TAU)
-		var basis := Basis.from_euler(Vector3(0.0, yaw, 0.0)).scaled(Vector3(g_scale, g_scale * rng.randf_range(0.82, 1.25), g_scale))
-		(buckets[g_key] as Array).append(Transform3D(basis, Vector3(wx, h - 0.04, wz)))
+		var cluster_n := 2 if (region in ["countryside", "forest_hills"] and g_key != "fern") else 1
+		for _c in range(cluster_n):
+			var cx := wx + (rng.randf_range(-1.6, 1.6) if _c > 0 else 0.0)
+			var cz := wz + (rng.randf_range(-1.6, 1.6) if _c > 0 else 0.0)
+			var ch := TerrainSampler.get_height(cx, cz) if _c > 0 else h
+			var yaw := rng.randf_range(0.0, TAU)
+			var sc := g_scale * (rng.randf_range(0.75, 1.12) if _c > 0 else 1.0)
+			var basis := Basis.from_euler(Vector3(0.0, yaw, 0.0)).scaled(Vector3(sc, sc * rng.randf_range(0.84, 1.24), sc))
+			(buckets[g_key] as Array).append(Transform3D(basis, Vector3(cx, ch - 0.05, cz)))
 
 	# ========================================================================
 	# EMIT BATCHED MULTIMESHINSTANCE3D WITH TIERED ANDROID LOD VISIBILITY RANGES
