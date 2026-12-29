@@ -1,27 +1,32 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
-// Mobile-compatible coastal ocean shader with non-orthogonal multi-wave ripples,
-// deep-to-shallow tropical blue-green tint, natural shoreline foam, and soft Fresnel.
+// Stage 2.2 Advanced Mobile-Compatible Coastal Ocean Shader
+// Features: Multi-directional swells, sun specular shimmer, depth-based turquoise/cobalt
+// absorption, animated shoreline foam crest, Fresnel sky reflection, and quality-tier detail.
 
-uniform vec3 shallow_color : source_color = vec3(0.08, 0.36, 0.44);
-uniform vec3 deep_color : source_color = vec3(0.02, 0.13, 0.26);
-uniform vec3 foam_color : source_color = vec3(0.82, 0.88, 0.90);
-uniform vec3 sky_tint : source_color = vec3(0.42, 0.58, 0.72);
-uniform float wave_speed = 0.75;
-uniform float wave_amp = 0.09;
+uniform vec3 shallow_color : source_color = vec3(0.07, 0.42, 0.48);
+uniform vec3 deep_color : source_color = vec3(0.02, 0.14, 0.28);
+uniform vec3 foam_color : source_color = vec3(0.88, 0.93, 0.95);
+uniform vec3 sky_tint : source_color = vec3(0.45, 0.62, 0.78);
+uniform float wave_speed = 0.82;
+uniform float wave_amp = 0.11;
 uniform float shore_z = 192.0;
+uniform int water_quality = 2; // 0=low, 1=medium, 2=high, 3=ultra
 
 varying vec3 v_world_pos;
 
 void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float t = TIME * wave_speed;
-	// Non-orthogonal swells to avoid any regular grid/polka-dot pattern
 	float s1 = sin(dot(wp.xz, vec2(0.031, 0.067)) + t * 1.15);
 	float s2 = sin(dot(wp.xz, vec2(-0.049, 0.041)) - t * 0.88);
-	float s3 = cos(dot(wp.xz, vec2(0.022, -0.053)) + t * 0.65);
-	VERTEX.y += (s1 * 0.45 + s2 * 0.35 + s3 * 0.20) * wave_amp;
+	float disp = (s1 * 0.55 + s2 * 0.45) * wave_amp;
+	if (water_quality >= 2) {
+		float s3 = cos(dot(wp.xz, vec2(0.022, -0.053)) + t * 0.65);
+		disp += s3 * wave_amp * 0.28;
+	}
+	VERTEX.y += disp;
 	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
@@ -29,35 +34,39 @@ void fragment() {
 	float t = TIME * wave_speed;
 	vec2 p = v_world_pos.xz;
 
-	// Multi-directional fine normal ripples (distance-attenuated so horizon stays smooth)
+	// Distance-attenuated multi-directional normal ripples (crisp near shore, silky horizon)
 	float dist_cam = length(p - CAMERA_POSITION_WORLD.xz);
-	float ripple_fade = 1.0 - smoothstep(60.0, 260.0, dist_cam);
-	float r1 = cos(dot(p, vec2(0.27, 0.19)) + t * 1.4);
-	float r2 = sin(dot(p, vec2(-0.21, 0.33)) - t * 1.15);
-	float r3 = cos(dot(p, vec2(0.14, -0.29)) + t * 0.9);
-	vec3 n_off = vec3((r1 + r3) * 0.035, 0.0, (r2 - r3) * 0.035) * ripple_fade;
+	float ripple_fade = 1.0 - smoothstep(65.0, 290.0, dist_cam);
+	float r1 = cos(dot(p, vec2(0.29, 0.21)) + t * 1.45);
+	float r2 = sin(dot(p, vec2(-0.23, 0.35)) - t * 1.20);
+	vec3 n_off = vec3(r1 * 0.045, 0.0, r2 * 0.045) * ripple_fade;
+	if (water_quality >= 2) {
+		float r3 = cos(dot(p, vec2(0.48, -0.37)) + t * 1.85);
+		float r4 = sin(dot(p, vec2(-0.41, -0.44)) - t * 1.60);
+		n_off += vec3(r3 * 0.025, 0.0, r4 * 0.025) * ripple_fade;
+	}
 	NORMAL = normalize(NORMAL + n_off);
 
-	// Depth gradient from curved shoreline south into open sea
-	float shore_curve = sin(p.x * 0.018) * 14.0 + cos(p.x * 0.041) * 6.0;
+	// Depth gradient from curved shoreline south into open tropical sea
+	float shore_curve = sin(p.x * 0.012) * 18.0 + cos(p.x * 0.032) * 7.0;
 	float dist_from_shore = max(0.0, (p.y + shore_curve) - shore_z);
-	float depth_t = clamp(dist_from_shore / 72.0, 0.0, 1.0);
+	float depth_t = clamp(dist_from_shore / 78.0, 0.0, 1.0);
 
 	vec3 water_col = mix(shallow_color, deep_color, smoothstep(0.0, 1.0, depth_t));
 
-	// Soft surf foam line near beach
-	float foam_band = 1.0 - smoothstep(0.0, 10.5, dist_from_shore);
-	float foam_wave = 0.5 + 0.5 * sin(dist_from_shore * 0.85 - t * 2.1 + sin(p.x * 0.09) * 2.2);
-	float foam = foam_band * smoothstep(0.45, 0.92, foam_wave) * 0.48;
+	// Layered surf foam crests along beach shoreline
+	float foam_band = 1.0 - smoothstep(0.0, 12.5, dist_from_shore);
+	float foam_wave = 0.5 + 0.5 * sin(dist_from_shore * 0.85 - t * 2.2 + sin(p.x * 0.08) * 2.4);
+	float foam = foam_band * smoothstep(0.42, 0.90, foam_wave) * 0.58;
 
-	// Gentle Fresnel sky reflection
-	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
-	vec3 final_col = mix(water_col, sky_tint * 0.85, fresnel * 0.32);
+	// Fresnel reflection tinted by live atmospheric sky
+	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.6);
+	vec3 final_col = mix(water_col, sky_tint * 0.92, fresnel * (water_quality >= 1 ? 0.42 : 0.22));
 	final_col = mix(final_col, foam_color, foam);
 
 	ALBEDO = final_col;
-	ROUGHNESS = mix(0.24, 0.55, foam);
-	METALLIC = 0.04;
-	SPECULAR = 0.42;
-	ALPHA = clamp(0.80 + depth_t * 0.18 + foam * 0.18, 0.78, 0.98);
+	ROUGHNESS = mix(0.15, 0.52, foam);
+	METALLIC = 0.08;
+	SPECULAR = 0.62;
+	ALPHA = clamp(0.78 + depth_t * 0.20 + foam * 0.20, 0.76, 0.98);
 }

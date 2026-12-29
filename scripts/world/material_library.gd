@@ -67,16 +67,19 @@ static func get_foliage(tint: Color = Color(0.28, 0.46, 0.22)) -> StandardMateri
 		return _cache[key]
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = tint
-	mat.roughness = 0.82
+	mat.roughness = 0.78
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# Subtle backlit leaf translucency (mobile-friendly subsurface approximation)
+	mat.backlight_enabled = true
+	mat.backlight = Color(0.26, 0.40, 0.14)
 	if ResourceLoader.exists("res://assets/textures/grass/albedo.jpg"):
 		mat.albedo_texture = load("res://assets/textures/grass/albedo.jpg")
 		mat.uv1_triplanar = true
-		mat.uv1_scale = Vector3(0.45, 0.45, 0.45)
+		mat.uv1_scale = Vector3(0.42, 0.42, 0.42)
 	if ResourceLoader.exists("res://assets/textures/grass/normal.jpg"):
 		mat.normal_enabled = true
 		mat.normal_texture = load("res://assets/textures/grass/normal.jpg")
-		mat.normal_scale = 0.7
+		mat.normal_scale = 0.75
 	_cache[key] = mat
 	return mat
 
@@ -91,12 +94,16 @@ static func get_terrain_splat_material() -> ShaderMaterial:
 	sm.shader = load("res://scripts/world/terrain_splat.gdshader")
 	if ResourceLoader.exists("res://assets/textures/grass/albedo.jpg"):
 		sm.set_shader_parameter("grass_albedo", load("res://assets/textures/grass/albedo.jpg"))
+	if ResourceLoader.exists("res://assets/textures/grass/normal.jpg"):
+		sm.set_shader_parameter("grass_normal", load("res://assets/textures/grass/normal.jpg"))
 	if ResourceLoader.exists("res://assets/textures/dirt/albedo.jpg"):
 		sm.set_shader_parameter("dirt_albedo", load("res://assets/textures/dirt/albedo.jpg"))
 	if ResourceLoader.exists("res://assets/textures/sand/albedo.jpg"):
 		sm.set_shader_parameter("sand_albedo", load("res://assets/textures/sand/albedo.jpg"))
 	if ResourceLoader.exists("res://assets/textures/rock/albedo.jpg"):
 		sm.set_shader_parameter("rock_albedo", load("res://assets/textures/rock/albedo.jpg"))
+	if ResourceLoader.exists("res://assets/textures/rock/normal.jpg"):
+		sm.set_shader_parameter("rock_normal", load("res://assets/textures/rock/normal.jpg"))
 	_terrain_mat = sm
 	return _terrain_mat
 
@@ -104,11 +111,11 @@ static func get_dynamic_window_material() -> StandardMaterial3D:
 	if _night_window_mat != null:
 		return _night_window_mat
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.18, 0.25, 0.34)
-	mat.roughness = 0.14
-	mat.metallic = 0.35
+	mat.albedo_color = Color(0.16, 0.24, 0.34)
+	mat.roughness = 0.09
+	mat.metallic = 0.45
 	mat.emission_enabled = true
-	mat.emission = Color(0.95, 0.72, 0.36)
+	mat.emission = Color(0.96, 0.74, 0.38)
 	mat.emission_energy_multiplier = 0.0
 	_night_window_mat = mat
 	return _night_window_mat

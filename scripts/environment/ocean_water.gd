@@ -1,13 +1,14 @@
 class_name OceanWater
 extends Node3D
-## Large mobile-compatible coastal ocean plane, inland river (Sungai Selatan),
-## and Highland Lake (Danau Lembah) covering MILESTONE 87 (Stage 2.1).
+## Stage 2.2 Advanced Mobile-Compatible Water Manager:
+## - 3,000m Southern Ocean (ocean_water.gdshader) with 4 quality tiers
+## - Animated flowing Inland River (Sungai Selatan) & Highland Lake (Danau Lembah) (inland_water.gdshader)
 
 var water_mesh: MeshInstance3D
 var river_mesh: MeshInstance3D
 var lake_mesh: MeshInstance3D
 var water_mat: ShaderMaterial
-var inland_mat: StandardMaterial3D
+var inland_mat: ShaderMaterial
 
 func _ready() -> void:
 	_build_ocean()
@@ -29,7 +30,6 @@ func _build_ocean() -> void:
 	water_mesh.material_override = water_mat
 	add_child(water_mesh)
 
-	# Invisible seabed floor below deep water so player/objects never fall into the void
 	var floor_body := StaticBody3D.new()
 	floor_body.name = "SeabedCollision"
 	floor_body.collision_layer = 1
@@ -43,12 +43,8 @@ func _build_ocean() -> void:
 	add_child(floor_body)
 
 func _build_inland_waters() -> void:
-	inland_mat = StandardMaterial3D.new()
-	inland_mat.albedo_color = Color(0.08, 0.36, 0.46, 0.86)
-	inland_mat.roughness = 0.16
-	inland_mat.metallic = 0.10
-	inland_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	inland_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	inland_mat = ShaderMaterial.new()
+	inland_mat.shader = load("res://scripts/environment/inland_water.gdshader")
 
 	# 1. Highland Lake (Danau Lembah) at (312, -330)
 	lake_mesh = MeshInstance3D.new()
@@ -97,27 +93,37 @@ func _build_inland_waters() -> void:
 	add_child(river_mesh)
 
 func set_sky_tint(col: Color) -> void:
+	var v := Vector3(col.r, col.g, col.b)
 	if water_mat:
-		water_mat.set_shader_parameter("sky_tint", Vector3(col.r, col.g, col.b))
+		water_mat.set_shader_parameter("sky_tint", v)
 	if inland_mat:
-		inland_mat.albedo_color = Color(0.08, 0.32, 0.40, 0.85).lerp(Color(col.r, col.g, col.b, 0.85), 0.22)
+		inland_mat.set_shader_parameter("sky_tint", v)
 
 func set_quality(preset: String) -> void:
 	if not water_mesh:
 		return
 	var plane := water_mesh.mesh as PlaneMesh
-	if not plane:
-		return
-	match preset:
+	var q_int := 1
+	match preset.to_lower():
 		"low":
-			plane.subdivide_width = 28
-			plane.subdivide_depth = 16
+			q_int = 0
+			if plane:
+				plane.subdivide_width = 24
+				plane.subdivide_depth = 14
 		"medium":
-			plane.subdivide_width = 48
-			plane.subdivide_depth = 26
+			q_int = 1
+			if plane:
+				plane.subdivide_width = 44
+				plane.subdivide_depth = 24
 		"high":
-			plane.subdivide_width = 72
-			plane.subdivide_depth = 40
+			q_int = 2
+			if plane:
+				plane.subdivide_width = 72
+				plane.subdivide_depth = 40
 		"ultra":
-			plane.subdivide_width = 96
-			plane.subdivide_depth = 52
+			q_int = 3
+			if plane:
+				plane.subdivide_width = 96
+				plane.subdivide_depth = 52
+	if water_mat:
+		water_mat.set_shader_parameter("water_quality", q_int)
