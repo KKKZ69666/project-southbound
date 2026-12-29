@@ -1,5 +1,6 @@
 extends Node
-## Captures side-profile 5-frame Walk & Run strips + live gameplay frames from MILESTONE 87.
+## Captures 5-frame side-profile strips of Walk, Run, and Sprint directly in Godot 4
+## (left-to-right profile matching reference diagrams) plus live gameplay frames.
 
 const OUT_DIR := "res://docs/screenshots"
 const ANIM_DIR := "res://docs/screenshots/anim_frames"
@@ -38,22 +39,22 @@ func _capture_sequence(main: Node) -> void:
 	add_child(shot_cam)
 	shot_cam.current = true
 
-	# Place RyuDX cleanly on flat crosswalk facing +X (running left-to-right like the reference image!)
+	# Place RyuDX cleanly on flat road facing +X (running left-to-right)
 	player.global_position = Vector3(2.8, 0.22, 11.0)
 	player.model_pivot.rotation = Vector3(0.0, PI * 0.5, 0.0)
 	player.set_physics_process(false)
 
-	shot_cam.global_position = player.global_position + Vector3(0.0, 1.05, 3.1)
-	shot_cam.look_at(player.global_position + Vector3(0.0, 0.92, 0.0), Vector3.UP)
+	shot_cam.global_position = player.global_position + Vector3(0.0, 1.02, 3.15)
+	shot_cam.look_at(player.global_position + Vector3(0.0, 0.90, 0.0), Vector3.UP)
 
 	var ap := player.animator.anim_player
-	for clip_info in [["walk", 1.00], ["run", 0.70]]:
+	for clip_info in [["walk", 1.00], ["run", 0.70], ["sprint", 0.54]]:
 		var cname: String = clip_info[0]
 		var dur: float = float(clip_info[1])
 		for idx in range(5):
 			var t := float(idx) * 0.25 * dur
-			if idx == 0 or idx == 4:
-				t = 0.01
+			if idx == 4:
+				t = 0.0
 			if ap and ap.has_animation(cname):
 				ap.play(cname, 0.0)
 				ap.seek(t, true)

@@ -174,25 +174,23 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 
-	# Landing recovery animation after real airtime
+	# Landing recovery animation after real airtime (immediately blends into run if moving)
+	var h_speed := Vector2(velocity.x, velocity.z).length()
 	if is_on_floor() and not _was_on_floor and velocity.y <= 0.1:
-		animator.play_one_shot("land", 0.08, CharacterAnimator.AnimState.LAND, 0.55)
+		if h_speed < 1.2:
+			animator.play_one_shot("land", 0.08, CharacterAnimator.AnimState.LAND, 0.85)
 	_was_on_floor = is_on_floor()
 
-	# Smooth speed-adaptive turning & subtle banking lean while carving turns at speed
-	var h_speed := Vector2(velocity.x, velocity.z).length()
+	# Smooth speed-adaptive turning & subtle banking lean (never locks locomotion)
 	var target_bank := 0.0
 	if wish_dir.length_squared() > 0.01:
 		var target_yaw := atan2(wish_dir.x, wish_dir.z)
 		var yaw_diff := wrapf(target_yaw - model_pivot.rotation.y, -PI, PI)
-		# Trigger subtle turn step when pivoting sharply from idle
-		if h_speed < 0.35 and absf(yaw_diff) > deg_to_rad(75.0) and animator.state == CharacterAnimator.AnimState.IDLE:
-			animator.play_one_shot("turn_left_90" if yaw_diff > 0.0 else "turn_right_90", 0.12, CharacterAnimator.AnimState.INTERACTION, 0.30)
-		var turn_rate := 10.5 if h_speed < 1.8 else (8.5 if h_speed < 4.5 else 7.2)
+		var turn_rate := 12.0 if h_speed < 1.8 else (9.5 if h_speed < 4.5 else 8.0)
 		var turn_alpha := 1.0 - exp(-turn_rate * delta)
 		model_pivot.rotation.y = lerp_angle(model_pivot.rotation.y, target_yaw, turn_alpha)
 		if h_speed > 2.2 and is_on_floor():
-			target_bank = clampf(-yaw_diff * 0.18 * (h_speed / sprint_speed), -0.14, 0.14)
+			target_bank = clampf(-yaw_diff * 0.16 * (h_speed / sprint_speed), -0.12, 0.12)
 	_bank_roll = lerpf(_bank_roll, target_bank, 1.0 - exp(-8.0 * delta))
 	model_pivot.rotation.z = _bank_roll
 
