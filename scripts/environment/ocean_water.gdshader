@@ -41,32 +41,38 @@ void fragment() {
 	float r2 = sin(dot(p, vec2(-0.23, 0.35)) - t * 1.20);
 	vec3 n_off = vec3(r1 * 0.045, 0.0, r2 * 0.045) * ripple_fade;
 	if (water_quality >= 2) {
-		float r3 = cos(dot(p, vec2(0.48, -0.37)) + t * 1.85);
-		float r4 = sin(dot(p, vec2(-0.41, -0.44)) - t * 1.60);
-		n_off += vec3(r3 * 0.025, 0.0, r4 * 0.025) * ripple_fade;
+		float r3 = cos(dot(p, vec2(0.58, -0.43)) + t * 1.95);
+		float r4 = sin(dot(p, vec2(-0.49, -0.52)) - t * 1.68);
+		n_off += vec3(r3 * 0.030, 0.0, r4 * 0.030) * ripple_fade;
+	}
+	if (water_quality >= 3) {
+		float r5 = sin(dot(p, vec2(1.05, 0.82)) + t * 2.45);
+		n_off += vec3(r5 * 0.016, 0.0, -r5 * 0.016) * ripple_fade;
 	}
 	NORMAL = normalize(NORMAL + n_off);
 
 	// Depth gradient from curved shoreline south into open tropical sea
 	float shore_curve = sin(p.x * 0.012) * 18.0 + cos(p.x * 0.032) * 7.0;
 	float dist_from_shore = max(0.0, (p.y + shore_curve) - shore_z);
-	float depth_t = clamp(dist_from_shore / 78.0, 0.0, 1.0);
+	float depth_t = clamp(dist_from_shore / 74.0, 0.0, 1.0);
 
 	vec3 water_col = mix(shallow_color, deep_color, smoothstep(0.0, 1.0, depth_t));
 
 	// Layered surf foam crests along beach shoreline
-	float foam_band = 1.0 - smoothstep(0.0, 12.5, dist_from_shore);
-	float foam_wave = 0.5 + 0.5 * sin(dist_from_shore * 0.85 - t * 2.2 + sin(p.x * 0.08) * 2.4);
-	float foam = foam_band * smoothstep(0.42, 0.90, foam_wave) * 0.58;
+	float foam_band = 1.0 - smoothstep(0.0, 13.5, dist_from_shore);
+	float foam_wave = 0.5 + 0.5 * sin(dist_from_shore * 0.92 - t * 2.3 + sin(p.x * 0.09) * 2.6);
+	float foam_lace = 0.5 + 0.5 * cos(p.x * 0.65 + p.y * 0.55 - t * 1.4);
+	float foam = foam_band * smoothstep(0.38, 0.88, foam_wave * (0.72 + 0.28 * foam_lace)) * 0.64;
 
-	// Fresnel reflection tinted by live atmospheric sky
-	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.6);
-	vec3 final_col = mix(water_col, sky_tint * 0.92, fresnel * (water_quality >= 1 ? 0.42 : 0.22));
+	// Fresnel reflection tinted by live atmospheric sky (rich reflections without blown-out brightness)
+	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.4);
+	float refl_strength = water_quality >= 2 ? 0.52 : (water_quality >= 1 ? 0.38 : 0.22);
+	vec3 final_col = mix(water_col, sky_tint * 0.86, fresnel * refl_strength);
 	final_col = mix(final_col, foam_color, foam);
 
 	ALBEDO = final_col;
-	ROUGHNESS = mix(0.15, 0.52, foam);
-	METALLIC = 0.08;
-	SPECULAR = 0.62;
-	ALPHA = clamp(0.78 + depth_t * 0.20 + foam * 0.20, 0.76, 0.98);
+	ROUGHNESS = mix(0.11, 0.54, foam);
+	METALLIC = 0.10;
+	SPECULAR = 0.72;
+	ALPHA = clamp(0.80 + depth_t * 0.18 + foam * 0.20, 0.78, 0.98);
 }

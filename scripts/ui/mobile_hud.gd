@@ -169,8 +169,10 @@ func _build_ui() -> void:
 
 	var name_lbl := Label.new()
 	name_lbl.text = "RYUDX"
-	name_lbl.add_theme_font_size_override("font_size", 16)
-	name_lbl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.82))
+	name_lbl.add_theme_font_size_override("font_size", 17)
+	name_lbl.add_theme_color_override("font_color", Color(1.0, 0.94, 0.80))
+	name_lbl.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.06, 0.96))
+	name_lbl.add_theme_constant_override("outline_size", 5)
 	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_bar.add_child(name_lbl)
 
@@ -199,13 +201,17 @@ func _build_ui() -> void:
 	_status_label = Label.new()
 	_status_label.text = "Standing"
 	_status_label.add_theme_font_size_override("font_size", 13)
-	_status_label.add_theme_color_override("font_color", Color(0.86, 0.90, 0.94))
+	_status_label.add_theme_color_override("font_color", Color(0.94, 0.96, 0.98))
+	_status_label.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.06, 0.95))
+	_status_label.add_theme_constant_override("outline_size", 4)
 	_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	status_row.add_child(_status_label)
 
 	_fps_label = Label.new()
 	_fps_label.visible = GameSettings.show_fps
 	_fps_label.add_theme_font_size_override("font_size", 12)
+	_fps_label.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.06, 0.95))
+	_fps_label.add_theme_constant_override("outline_size", 4)
 	status_row.add_child(_fps_label)
 
 	# Bottom-Left: Virtual Joystick
@@ -309,13 +315,17 @@ func _make_stat_bar(fill_color: Color, val: float) -> ProgressBar:
 	bar.max_value = 100.0
 	bar.value = val
 	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(220, 14)
+	bar.custom_minimum_size = Vector2(226, 15)
 	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0.08, 0.09, 0.12, 0.78)
-	bg.set_corner_radius_all(6)
+	bg.bg_color = Color(0.06, 0.07, 0.09, 0.86)
+	bg.border_color = Color(0.02, 0.02, 0.03, 0.98)
+	bg.set_border_width_all(2)
+	bg.set_corner_radius_all(4)
 	var fg := StyleBoxFlat.new()
 	fg.bg_color = fill_color
-	fg.set_corner_radius_all(6)
+	fg.border_color = Color(0.02, 0.02, 0.03, 0.95)
+	fg.set_border_width_all(2)
+	fg.set_corner_radius_all(4)
 	bar.add_theme_stylebox_override("background", bg)
 	bar.add_theme_stylebox_override("fill", fg)
 	return bar
@@ -494,52 +504,114 @@ func _build_pause_panel() -> void:
 func _build_title_overlay() -> void:
 	_title_panel = ColorRect.new()
 	_title_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_title_panel.color = Color(0.05, 0.06, 0.09, 0.72)
+	_title_panel.color = Color(0.04, 0.04, 0.06, 0.56)
 	add_child(_title_panel)
 
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_title_panel.add_child(center)
 
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(520, 0)
+	var card_style := StyleBoxFlat.new()
+	card_style.bg_color = Color(0.06, 0.07, 0.09, 0.88)
+	card_style.border_color = Color(0.96, 0.76, 0.28, 0.96)
+	card_style.border_width_top = 5
+	card_style.border_width_bottom = 2
+	card_style.border_width_left = 2
+	card_style.border_width_right = 2
+	card_style.set_corner_radius_all(14)
+	card_style.content_margin_left = 34
+	card_style.content_margin_right = 34
+	card_style.content_margin_top = 28
+	card_style.content_margin_bottom = 28
+	card_style.shadow_color = Color(0.0, 0.0, 0.0, 0.55)
+	card_style.shadow_size = 18
+	card.add_theme_stylebox_override("panel", card_style)
+	center.add_child(card)
+
 	var vb := VBoxContainer.new()
 	vb.alignment = BoxContainer.ALIGNMENT_CENTER
-	vb.add_theme_constant_override("separation", 14)
-	center.add_child(vb)
+	vb.add_theme_constant_override("separation", 12)
+	card.add_child(vb)
 
 	var k := Label.new()
-	k.text = "SIMPANG 87 • STAGE 1 FOUNDATION"
+	k.text = "SIMPANG 87  •  OPEN-WORLD ACTION-ADVENTURE"
 	k.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	k.add_theme_font_size_override("font_size", 14)
-	k.add_theme_color_override("font_color", Color(0.92, 0.82, 0.62))
+	k.add_theme_font_size_override("font_size", 13)
+	k.add_theme_color_override("font_color", Color(0.96, 0.82, 0.48))
 	vb.add_child(k)
 
 	var t := Label.new()
 	t.text = "MILESTONE 87"
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	t.add_theme_font_size_override("font_size", 52)
-	t.add_theme_color_override("font_color", Color(1.0, 0.82, 0.30))
-	t.add_theme_color_override("font_outline_color", Color(0.06, 0.05, 0.04, 0.95))
+	t.add_theme_font_size_override("font_size", 56)
+	t.add_theme_color_override("font_color", Color(1.0, 0.84, 0.30))
+	t.add_theme_color_override("font_outline_color", Color(0.03, 0.03, 0.04, 0.98))
 	t.add_theme_constant_override("outline_size", 10)
 	vb.add_child(t)
 
+	var sep := ColorRect.new()
+	sep.custom_minimum_size = Vector2(220, 2)
+	sep.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	sep.color = Color(0.96, 0.74, 0.24, 0.75)
+	vb.add_child(sep)
+
 	var sub := Label.new()
-	sub.text = "Starring RyuDX — Open-World Action-Adventure"
+	sub.text = "Starring RyuDX  •  Six Connected Districts  •  24h Dynamic World"
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.add_theme_font_size_override("font_size", 16)
-	sub.add_theme_color_override("font_color", Color(0.92, 0.94, 0.96))
+	sub.add_theme_font_size_override("font_size", 14)
+	sub.add_theme_color_override("font_color", Color(0.90, 0.92, 0.95))
 	vb.add_child(sub)
 
+	var spacer := Control.new()
+	spacer.custom_minimum_size = Vector2(0, 6)
+	vb.add_child(spacer)
+
 	var play_btn := Button.new()
-	play_btn.text = "PLAY AS RYUDX"
-	play_btn.custom_minimum_size = Vector2(260, 54)
-	_style_action_button(play_btn, Color(1.0, 0.78, 0.26), 16)
+	play_btn.text = "▶   PLAY AS RYUDX"
+	play_btn.custom_minimum_size = Vector2(300, 54)
+	play_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_style_action_button(play_btn, Color(1.0, 0.78, 0.24), 12)
+	play_btn.add_theme_font_size_override("font_size", 18)
 	play_btn.pressed.connect(func():
-		_title_panel.visible = false
+		var tw := create_tween()
+		tw.tween_property(_title_panel, "modulate:a", 0.0, 0.25)
+		tw.tween_callback(func():
+			_title_panel.visible = false
+			_title_panel.modulate.a = 1.0
+		)
 		_gameplay_root.visible = true
 		PlayerInput.input_locked = false
 		_on_notification_requested("Welcome to Simpang 87! Talk to Bang Hendra at the monument.", 4.0)
 	)
 	vb.add_child(play_btn)
+
+	# Quick Graphics Quality Bar directly on Main Menu
+	var q_row := HBoxContainer.new()
+	q_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	q_row.add_theme_constant_override("separation", 8)
+	vb.add_child(q_row)
+	for preset in ["low", "medium", "high", "ultra"]:
+		var qb := Button.new()
+		qb.text = preset.to_upper()
+		qb.custom_minimum_size = Vector2(72, 32)
+		var is_cur: bool = (GameSettings.graphics_preset.to_lower() == preset)
+		_style_action_button(qb, Color(1.0, 0.80, 0.28) if is_cur else Color(0.45, 0.50, 0.58), 8)
+		qb.add_theme_font_size_override("font_size", 12)
+		qb.pressed.connect(func():
+			GameSettings.apply_graphics_preset(preset)
+			GameSettings.save_settings()
+			_on_notification_requested("Graphics preset: %s" % preset.to_upper(), 1.8)
+		)
+		q_row.add_child(qb)
+
+	var ver := Label.new()
+	ver.text = "MILESTONE 87  •  Android Mobile Renderer"
+	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ver.add_theme_font_size_override("font_size", 11)
+	ver.add_theme_color_override("font_color", Color(0.68, 0.72, 0.78, 0.85))
+	vb.add_child(ver)
 
 	_gameplay_root.visible = false
 	PlayerInput.input_locked = true

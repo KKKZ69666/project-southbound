@@ -33,10 +33,10 @@ void fragment() {
 	float edge_noise = sin(world_pos.x * 0.35 + macro_b * 2.5) * cos(world_pos.z * 0.31 - macro_a * 2.2) * 0.14;
 	float macro = 0.88 + 0.12 * macro_a + 0.06 * macro_b;
 
-	vec3 c_grass = mix(texture(grass_albedo, uv_near).rgb, texture(grass_albedo, uv_far).rgb, 0.40) * vec3(0.58, 0.72, 0.44);
-	vec3 c_dirt  = mix(texture(dirt_albedo, uv_near * 0.95).rgb, texture(dirt_albedo, uv_far).rgb, 0.36) * vec3(0.74, 0.65, 0.50);
-	vec3 c_sand  = mix(texture(sand_albedo, uv_near * 1.15).rgb, texture(sand_albedo, uv_far).rgb, 0.32) * vec3(0.92, 0.84, 0.66);
-	vec3 c_rock  = mix(texture(rock_albedo, uv_near * 0.70).rgb, texture(rock_albedo, uv_far * 0.8).rgb, 0.38) * vec3(0.60, 0.59, 0.56);
+	vec3 c_grass = mix(texture(grass_albedo, uv_near).rgb, texture(grass_albedo, uv_far).rgb, 0.40) * vec3(0.48, 0.58, 0.34);
+	vec3 c_dirt  = mix(texture(dirt_albedo, uv_near * 0.95).rgb, texture(dirt_albedo, uv_far).rgb, 0.36) * vec3(0.68, 0.58, 0.44);
+	vec3 c_sand  = mix(texture(sand_albedo, uv_near * 1.15).rgb, texture(sand_albedo, uv_far).rgb, 0.32) * vec3(0.88, 0.79, 0.60);
+	vec3 c_rock  = mix(texture(rock_albedo, uv_near * 0.70).rgb, texture(rock_albedo, uv_far * 0.8).rgb, 0.38) * vec3(0.56, 0.55, 0.52);
 
 	// Perturb splat weights with high-frequency organic edge noise for sharp grass-to-dirt borders
 	vec4 w = COLOR;

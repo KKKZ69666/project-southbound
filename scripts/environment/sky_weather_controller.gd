@@ -40,20 +40,20 @@ var _last_wetness: float = -1.0
 
 # Smooth 24-hour keyframe palette: [hour, sky_top, sky_horizon, sun_color, sun_energy, ambient_energy]
 const TIME_KEYS := [
-	[0.0,  Color(0.02, 0.04, 0.10), Color(0.07, 0.11, 0.20), Color(0.50, 0.64, 0.90), 0.30, 0.24],
-	[3.0,  Color(0.02, 0.04, 0.11), Color(0.08, 0.12, 0.21), Color(0.50, 0.64, 0.90), 0.28, 0.23],
-	[4.0,  Color(0.04, 0.07, 0.16), Color(0.16, 0.16, 0.28), Color(0.58, 0.64, 0.86), 0.30, 0.25],
-	[5.0,  Color(0.10, 0.17, 0.36), Color(0.66, 0.40, 0.32), Color(0.96, 0.64, 0.42), 0.54, 0.32],
-	[6.0,  Color(0.16, 0.36, 0.66), Color(0.95, 0.64, 0.40), Color(1.00, 0.80, 0.56), 0.90, 0.40],
-	[7.0,  Color(0.14, 0.42, 0.78), Color(0.88, 0.75, 0.56), Color(1.00, 0.92, 0.78), 1.15, 0.46],
-	[9.0,  Color(0.11, 0.42, 0.82), Color(0.76, 0.82, 0.88), Color(1.00, 0.96, 0.88), 1.30, 0.50],
-	[12.0, Color(0.09, 0.40, 0.84), Color(0.74, 0.84, 0.90), Color(1.00, 0.98, 0.92), 1.38, 0.54],
-	[15.0, Color(0.12, 0.38, 0.76), Color(0.88, 0.70, 0.48), Color(1.00, 0.92, 0.74), 1.30, 0.48],
-	[17.0, Color(0.18, 0.32, 0.62), Color(0.96, 0.58, 0.32), Color(1.00, 0.74, 0.42), 1.06, 0.42],
-	[18.0, Color(0.22, 0.22, 0.48), Color(0.98, 0.44, 0.20), Color(1.00, 0.52, 0.24), 0.78, 0.35],
-	[19.0, Color(0.06, 0.09, 0.22), Color(0.24, 0.20, 0.30), Color(0.58, 0.64, 0.88), 0.36, 0.26],
-	[21.0, Color(0.03, 0.05, 0.12), Color(0.09, 0.13, 0.23), Color(0.50, 0.64, 0.90), 0.32, 0.25],
-	[24.0, Color(0.02, 0.04, 0.10), Color(0.07, 0.11, 0.20), Color(0.50, 0.64, 0.90), 0.30, 0.24],
+	[0.0,  Color(0.015, 0.03, 0.08), Color(0.06, 0.09, 0.17), Color(0.46, 0.60, 0.88), 0.30, 0.29],
+	[3.0,  Color(0.015, 0.03, 0.09), Color(0.06, 0.10, 0.18), Color(0.46, 0.60, 0.88), 0.28, 0.28],
+	[4.0,  Color(0.03, 0.06, 0.14),  Color(0.14, 0.14, 0.24), Color(0.56, 0.62, 0.84), 0.30, 0.29],
+	[5.0,  Color(0.10, 0.17, 0.36),  Color(0.76, 0.42, 0.26), Color(0.98, 0.64, 0.36), 0.58, 0.33],
+	[6.0,  Color(0.16, 0.38, 0.62),  Color(0.98, 0.68, 0.36), Color(1.00, 0.80, 0.48), 0.94, 0.42],
+	[7.0,  Color(0.14, 0.44, 0.78),  Color(0.90, 0.78, 0.58), Color(1.00, 0.91, 0.74), 1.18, 0.48],
+	[9.0,  Color(0.11, 0.42, 0.82),  Color(0.80, 0.82, 0.84), Color(1.00, 0.95, 0.84), 1.30, 0.52],
+	[12.0, Color(0.09, 0.40, 0.84),  Color(0.78, 0.84, 0.88), Color(1.00, 0.97, 0.88), 1.36, 0.54],
+	[15.0, Color(0.14, 0.38, 0.72),  Color(0.94, 0.72, 0.44), Color(1.00, 0.88, 0.64), 1.28, 0.48],
+	[17.0, Color(0.22, 0.30, 0.54),  Color(1.00, 0.56, 0.24), Color(1.00, 0.70, 0.34), 1.04, 0.42],
+	[18.0, Color(0.28, 0.19, 0.36),  Color(0.96, 0.38, 0.14), Color(1.00, 0.48, 0.18), 0.74, 0.35],
+	[19.0, Color(0.08, 0.08, 0.18),  Color(0.46, 0.22, 0.14), Color(0.72, 0.52, 0.58), 0.36, 0.30],
+	[21.0, Color(0.02, 0.04, 0.10),  Color(0.08, 0.11, 0.20), Color(0.48, 0.62, 0.88), 0.32, 0.29],
+	[24.0, Color(0.015, 0.03, 0.08), Color(0.06, 0.09, 0.17), Color(0.46, 0.60, 0.88), 0.30, 0.29],
 ]
 
 func _ready() -> void:
@@ -100,37 +100,37 @@ func _setup_environment() -> void:
 	env.ambient_light_energy = 0.48
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 
-	# ACES Filmic Color Grading (GTA SA Definitive Edition warm vibrancy)
+	# ACES Filmic Color Grading (rich warm contrast without clipped highlights)
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.96
+	env.tonemap_exposure = 0.94
 	env.adjustment_enabled = true
-	env.adjustment_brightness = 1.00
-	env.adjustment_contrast = 1.10
-	env.adjustment_saturation = 1.12
+	env.adjustment_brightness = 0.99
+	env.adjustment_contrast = 1.12
+	env.adjustment_saturation = 1.10
 
-	# Controlled HDR Bloom (halos on sun, streetlights, night windows & lighthouse beacon)
+	# Controlled HDR Bloom (warm halos on sun, streetlamps, taillights & night windows)
 	env.glow_enabled = true
-	env.glow_bloom = 0.14
-	env.glow_intensity = 0.48
-	env.glow_hdr_threshold = 1.05
+	env.glow_bloom = 0.16
+	env.glow_intensity = 0.52
+	env.glow_hdr_threshold = 1.02
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 
-	# Atmospheric Distance Fog + Aerial Perspective + Sun Scatter
+	# Atmospheric Distance Fog + Aerial Perspective + Warm Sun Scatter
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.76, 0.68, 0.58)
-	env.fog_density = 0.0010
-	env.fog_sky_affect = 0.24
-	env.fog_aerial_perspective = 0.52
-	env.fog_sun_scatter = 0.32
+	env.fog_light_color = Color(0.80, 0.66, 0.48)
+	env.fog_density = 0.00105
+	env.fog_sky_affect = 0.26
+	env.fog_aerial_perspective = 0.56
+	env.fog_sun_scatter = 0.42
 	world_env.environment = env
 	add_child(world_env)
 
 	sun_light = DirectionalLight3D.new()
 	sun_light.name = "SunLight"
 	sun_light.shadow_enabled = true
-	sun_light.shadow_bias = 0.020
-	sun_light.shadow_normal_bias = 1.35
-	sun_light.shadow_blur = 1.5
+	sun_light.shadow_bias = 0.015
+	sun_light.shadow_normal_bias = 1.15
+	sun_light.shadow_blur = 1.4
 	sun_light.directional_shadow_blend_splits = true
 	sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun_light.directional_shadow_max_distance = 95.0
@@ -143,7 +143,7 @@ func _setup_reflection_probe() -> void:
 	reflection_probe.size = Vector3(1400.0, 260.0, 1400.0)
 	reflection_probe.position = Vector3(0.0, 60.0, 0.0)
 	reflection_probe.update_mode = ReflectionProbe.UPDATE_ONCE
-	reflection_probe.intensity = 0.65
+	reflection_probe.intensity = 0.72
 	reflection_probe.box_projection = false
 	add_child(reflection_probe)
 
@@ -161,10 +161,10 @@ func _setup_night_street_lights() -> void:
 		var l := OmniLight3D.new()
 		l.name = "NightLampPool_%d" % i
 		l.position = spots[i]
-		l.light_color = Color(1.0, 0.80, 0.48)
+		l.light_color = Color(1.0, 0.74, 0.38)
 		l.light_energy = 0.0
-		l.omni_range = 28.0 if i < 5 else 42.0
-		l.omni_attenuation = 1.4
+		l.omni_range = 30.0 if i < 5 else 46.0
+		l.omni_attenuation = 1.35
 		l.shadow_enabled = false # Non-shadow-casting for Android performance
 		l.visible = false
 		add_child(l)

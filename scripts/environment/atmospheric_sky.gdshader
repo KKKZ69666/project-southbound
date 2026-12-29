@@ -48,9 +48,12 @@ void sky() {
 	vec3 dir = normalize(EYEDIR);
 	float elev = dir.y;
 
-	// 1. Rayleigh atmospheric vertical gradient
-	float horizon_t = pow(1.0 - clamp(elev, 0.0, 1.0), 3.4);
+	// 1. Rich 3-band Rayleigh atmospheric vertical gradient + warm horizon haze belt
+	float h_clamp = clamp(elev, 0.0, 1.0);
+	float horizon_t = pow(1.0 - h_clamp, 2.75);
+	float low_band  = pow(1.0 - h_clamp, 7.5);
 	vec3 col = mix(sky_top_color, sky_horizon_color, horizon_t);
+	col = mix(col, sky_horizon_color * 1.12 + sun_color * 0.14 * (1.0 - night_factor), low_band * 0.55);
 
 	// Ground hemisphere bounce
 	if (elev < 0.0) {
@@ -58,26 +61,30 @@ void sky() {
 		col = mix(sky_horizon_color * 0.72, ground_color, g_t);
 	}
 
-	// 2. Mie forward scattering halo & glowing sun/moon disc
+	// 2. Expanded golden Mie forward scattering halo & glowing sun/moon disc
 	vec3 sun_dir = normalize(LIGHT0_DIRECTION);
 	float sun_dot = max(dot(dir, sun_dir), 0.0);
-	float mie_halo = pow(sun_dot, 8.0) * 0.34 * scattering_strength * (1.0 - night_factor * 0.75);
-	float sun_corona = pow(sun_dot, 64.0) * 0.65 * (1.0 - night_factor * 0.6);
-	float sun_disc = smoothstep(0.9982, 0.9994, sun_dot) * (1.0 - night_factor * 0.45);
+	float broad_mie = pow(sun_dot, 3.5) * 0.28 * scattering_strength * (1.0 - night_factor * 0.85);
+	float mie_halo = pow(sun_dot, 10.0) * 0.42 * scattering_strength * (1.0 - night_factor * 0.75);
+	float sun_corona = pow(sun_dot, 72.0) * 0.75 * (1.0 - night_factor * 0.6);
+	float sun_disc = smoothstep(0.9980, 0.9994, sun_dot) * (1.0 - night_factor * 0.45);
 
-	col += sun_color * (mie_halo + sun_corona) * (1.0 - cloud_cover * 0.55);
-	col = mix(col, sun_color * 2.4, sun_disc * (1.0 - cloud_cover * 0.75));
+	col += sun_color * (broad_mie + mie_halo + sun_corona) * (1.0 - cloud_cover * 0.52);
+	col = mix(col, sun_color * 2.6, sun_disc * (1.0 - cloud_cover * 0.75));
 
 	// 3. Animated procedural cumulus cloud layer projected onto upper sky dome
 	if (elev > 0.015) {
 		vec2 cloud_uv = dir.xz / (elev + 0.18) * 1.45 + vec2(TIME * cloud_speed, TIME * cloud_speed * 0.45);
 		float n = fbm_clouds(cloud_uv);
+		float detail = noise2d(cloud_uv * 3.1 - vec2(TIME * cloud_speed * 0.6, 0.0));
+		float n_comb = n * 0.84 + detail * 0.16;
 		float thresh = mix(0.68, 0.24, cloud_cover);
-		float density = smoothstep(thresh, thresh + 0.24, n);
+		float density = smoothstep(thresh, thresh + 0.24, n_comb);
 		// Fade clouds cleanly toward horizon to avoid harsh edges
 		density *= smoothstep(0.015, 0.18, elev);
-		// Sunlit cloud rims vs cool undersides
-		float sun_lit = clamp(0.45 + pow(sun_dot, 3.0) * 0.55 + (1.0 - n) * 0.25, 0.0, 1.0);
+		// Warm backlit cloud rims vs deeper atmospheric undersides
+		float silver_lining = pow(sun_dot, 6.0) * (1.0 - density * 0.65) * 0.45;
+		float sun_lit = clamp(0.42 + pow(sun_dot, 3.0) * 0.55 + (1.0 - n_comb) * 0.24 + silver_lining, 0.0, 1.0);
 		vec3 c_col = mix(cloud_shadow_color, cloud_lit_color, sun_lit);
 		col = mix(col, c_col, density * clamp(0.35 + cloud_cover * 0.65, 0.0, 0.94));
 	}

@@ -134,6 +134,7 @@ func _spawn_prop_glb(parent: Node3D, path: String, pos: Vector3, rot_y_deg: floa
 		var packed := load(path) as PackedScene
 		if packed:
 			var inst := packed.instantiate()
+			_fix_alpha_scissor_recursive(inst)
 			holder.add_child(inst)
 	if col_radius > 0.0 and col_height > 0.0:
 		var sb := StaticBody3D.new()
@@ -149,6 +150,24 @@ func _spawn_prop_glb(parent: Node3D, path: String, pos: Vector3, rot_y_deg: floa
 		holder.add_child(sb)
 	return holder
 
+func _fix_alpha_scissor_recursive(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		if mi.mesh:
+			for s in range(mi.mesh.get_surface_count()):
+				var mat := mi.get_active_material(s)
+				if mat is BaseMaterial3D and (mat as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+					var fixed := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
+					fixed.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+					fixed.alpha_scissor_threshold = 0.45
+					fixed.cull_mode = BaseMaterial3D.CULL_DISABLED
+					fixed.roughness = 0.86
+					fixed.backlight_enabled = true
+					fixed.backlight = Color(0.24, 0.34, 0.14)
+					mi.set_surface_override_material(s, fixed)
+	for c in node.get_children():
+		_fix_alpha_scissor_recursive(c)
+
 # ============================================================================
 # CONNECTED ROAD NETWORK, CURBS, SIDEWALKS & MARKINGS (Stage 1 Simpang 87 Core)
 # ============================================================================
@@ -157,11 +176,12 @@ func _build_road_network() -> void:
 	roads.name = "RoadNetwork"
 	add_child(roads)
 
-	var asphalt := MaterialLibrary.get_pbr("asphalt", Vector3(0.18, 0.18, 0.18), Color(0.46, 0.47, 0.50), 0.90)
-	var sidewalk := MaterialLibrary.get_pbr("sidewalk", Vector3(0.32, 0.32, 0.32), Color(0.84, 0.82, 0.78), 0.86)
-	var curb_mat := MaterialLibrary.get_pbr("concrete", Vector3(0.4, 0.4, 0.4), Color(0.76, 0.76, 0.74), 0.84)
-	var yellow_line := MaterialLibrary.get_flat(Color(0.92, 0.72, 0.16), 0.65)
-	var white_line := MaterialLibrary.get_flat(Color(0.88, 0.88, 0.86), 0.72)
+	var asphalt := MaterialLibrary.get_pbr("asphalt", Vector3(0.20, 0.20, 0.20), Color(0.38, 0.37, 0.35), 0.90)
+	asphalt.normal_scale = 1.25
+	var sidewalk := MaterialLibrary.get_pbr("sidewalk", Vector3(0.32, 0.32, 0.32), Color(0.74, 0.71, 0.66), 0.88)
+	var curb_mat := MaterialLibrary.get_pbr("concrete", Vector3(0.42, 0.42, 0.42), Color(0.62, 0.60, 0.56), 0.86)
+	var yellow_line := MaterialLibrary.get_flat(Color(0.86, 0.66, 0.16), 0.76)
+	var white_line := MaterialLibrary.get_flat(Color(0.80, 0.79, 0.74), 0.78)
 
 	# Main N-S Avenue (Jl. Raya Selatan) & Main E-W Avenue (Jl. Merdeka)
 	_add_box(roads, Vector3(12.0, 0.10, 180.0), Vector3(0.0, 0.01, 0.0), asphalt, true)
@@ -495,6 +515,7 @@ func _build_parked_sedan(parent: Node3D, pos: Vector3, rot_y_deg: float) -> void
 		if packed:
 			var inst := packed.instantiate()
 			inst.name = "SedanModel"
+			_enhance_vehicle_materials(inst)
 			car.add_child(inst)
 
 	# Clean solid collision box on layer 5 (vehicle = bitmask 16)
@@ -519,6 +540,52 @@ func _build_parked_sedan(parent: Node3D, pos: Vector3, rot_y_deg: float) -> void
 	exit_m.position = Vector3(-1.80, 0.05, 0.05)
 	car.add_child(exit_m)
 	car.exit_marker = exit_m
+
+func _enhance_vehicle_materials(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mi := node as MeshInstance3D
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if mi.mesh:
+			for s in range(mi.mesh.get_surface_count()):
+				var mat := mi.get_active_material(s)
+				if mat is BaseMaterial3D:
+					var bm := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
+					var mname := bm.resource_name.to_lower()
+					if mname.contains("paint"):
+						bm.albedo_color = Color(0.46, 0.07, 0.09)
+						bm.metallic = 0.52
+						bm.roughness = 0.20
+						bm.clearcoat_enabled = true
+						bm.clearcoat = 0.92
+						bm.clearcoat_roughness = 0.12
+					elif mname.contains("chrome") or mname.contains("rim"):
+						bm.albedo_color = Color(0.84, 0.86, 0.88)
+						bm.metallic = 0.92
+						bm.roughness = 0.18
+					elif mname.contains("glass"):
+						bm.albedo_color = Color(0.06, 0.09, 0.12, 0.68)
+						bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+						bm.metallic = 0.28
+						bm.roughness = 0.06
+					elif mname.contains("tire"):
+						bm.albedo_color = Color(0.09, 0.09, 0.10)
+						bm.metallic = 0.0
+						bm.roughness = 0.92
+					elif mname.contains("headlight"):
+						bm.albedo_color = Color(1.0, 0.95, 0.82)
+						bm.roughness = 0.14
+						bm.emission_enabled = true
+						bm.emission = Color(1.0, 0.90, 0.66)
+						bm.emission_energy_multiplier = 1.6
+					elif mname.contains("taillight"):
+						bm.albedo_color = Color(0.92, 0.16, 0.06)
+						bm.roughness = 0.18
+						bm.emission_enabled = true
+						bm.emission = Color(1.0, 0.26, 0.06)
+						bm.emission_energy_multiplier = 2.0
+					mi.set_surface_override_material(s, bm)
+	for c in node.get_children():
+		_enhance_vehicle_materials(c)
 
 # ============================================================================
 # 5. TAMAN KOTA & KANTOR TIMUR (NE BLOCK)

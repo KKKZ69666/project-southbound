@@ -65,13 +65,13 @@ static func build_road_strip(parent: Node3D, p0: Vector3, p1: Vector3, width: fl
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var road_mat: StandardMaterial3D
+	var road_mat: Material
 	if is_dirt:
-		road_mat = MaterialLibrary.get_pbr("dirt", Vector3(0.24, 0.24, 0.24), Color(0.68, 0.58, 0.44), 0.94)
+		var dm := MaterialLibrary.get_pbr("dirt", Vector3(0.24, 0.24, 0.24), Color(0.64, 0.54, 0.40), 0.94)
+		dm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		road_mat = dm
 	else:
-		road_mat = MaterialLibrary.get_pbr("asphalt", Vector3(0.24, 0.24, 0.24), Color(0.54, 0.53, 0.50), 0.88)
-		road_mat.normal_scale = 1.25
-	road_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		road_mat = MaterialLibrary.get_road_asphalt_material(width >= 8.0)
 	mi.material_override = road_mat
 	holder.add_child(mi)
 
@@ -88,7 +88,7 @@ static func build_road_strip(parent: Node3D, p0: Vector3, p1: Vector3, width: fl
 
 	# Double yellow centerlines on main avenues (>= 10m), dashed yellow on secondary roads
 	if not is_dirt:
-		var yellow := MaterialLibrary.get_flat(Color(0.90, 0.72, 0.18), 0.72)
+		var yellow := MaterialLibrary.get_flat(Color(0.86, 0.66, 0.16), 0.78)
 		var dash_count := int(total_len / 9.0)
 		var yaw := atan2(fwd.x, fwd.y)
 		var is_wide := width >= 10.0
@@ -112,8 +112,8 @@ static func build_road_strip(parent: Node3D, p0: Vector3, p1: Vector3, width: fl
 
 	# Raised urban sidewalks along both edges, gapped cleanly at cross-street intersections
 	if with_sidewalks and not is_dirt:
-		var sw_mat := MaterialLibrary.get_pbr("sidewalk", Vector3(0.32, 0.32, 0.32), Color(0.82, 0.80, 0.76), 0.86)
-		var curb_mat := MaterialLibrary.get_pbr("concrete", Vector3(0.4, 0.4, 0.4), Color(0.72, 0.72, 0.70), 0.85)
+		var sw_mat := MaterialLibrary.get_pbr("sidewalk", Vector3(0.32, 0.32, 0.32), Color(0.74, 0.71, 0.66), 0.88)
+		var curb_mat := MaterialLibrary.get_pbr("concrete", Vector3(0.42, 0.42, 0.42), Color(0.62, 0.60, 0.56), 0.86)
 		var yaw := atan2(fwd.x, fwd.y)
 		var is_ns := absf(fwd.y) > absf(fwd.x)
 		var cross_coords: Array = [-396.0, -264.0, -144.0, -64.0, 0.0, 64.0, 144.0] if is_ns else [-396.0, -264.0, -132.0, -64.0, 0.0, 64.0, 132.0, 264.0, 396.0]

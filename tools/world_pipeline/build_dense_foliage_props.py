@@ -288,8 +288,122 @@ def build_grass_or_fern_clump(filename: str, png_name: str, spread: float, card_
     export_glb([obj], os.path.join(OUT_DIR, filename))
 
 
+def build_palm_tree(filename: str, height: float, lean: float, seed_val: int):
+    """Tall tropical palm with curved Bark014 trunk, coconuts & 16 feathery drooping palm fronds."""
+    clear_scene()
+    rng = random.Random(seed_val)
+    bark_mat = make_bark_mat("PalmBark", (0.48, 0.36, 0.25))
+    frond_mat = make_alpha_card_mat("PalmFronds", "leaf_palm_frond.png", (0.94, 0.96, 0.86))
+    coco_mat = bpy.data.materials.new("CoconutMat")
+    coco_mat.use_nodes = True
+    coco_mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.28, 0.18, 0.10, 1.0)
+    coco_mat.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.82
+
+    # Segmented curved ringed palm trunk
+    bm_t = bmesh.new()
+    uv_t = bm_t.loops.layers.uv.new("UVMap")
+    segs_v = 10
+    segs_r = 8
+    rings = []
+    top_pos = Vector((0.0, 0.0, height))
+    for v in range(segs_v + 1):
+        t = v / float(segs_v)
+        z = height * t
+        # Graceful organic curve
+        cx = lean * (t * t) * 1.15 + math.sin(t * math.pi) * lean * 0.25
+        cy = lean * 0.22 * math.sin(t * math.pi)
+        r = 0.30 * (1.0 - 0.56 * t) + (0.04 if v == 0 else 0.0)
+        if v == segs_v:
+            top_pos = Vector((cx, cy, z))
+        ring = []
+        for s in range(segs_r):
+            a = (s / float(segs_r)) * math.tau
+            ring.append(bm_t.verts.new((cx + math.cos(a) * r, cy + math.sin(a) * r, z)))
+        rings.append(ring)
+
+    for v in range(segs_v):
+        for s in range(segs_r):
+            ns = (s + 1) % segs_r
+            f = bm_t.faces.new([rings[v][s], rings[v][ns], rings[v + 1][ns], rings[v + 1][s]])
+            u0 = s / float(segs_r)
+            u1 = (s + 1) / float(segs_r)
+            v0 = v * 0.85
+            v1 = (v + 1) * 0.85
+            uvs = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
+            for loop, uv in zip(f.loops, uvs):
+                loop[uv_t].uv = uv
+
+    mesh_t = bpy.data.meshes.new("PalmTrunk")
+    bm_t.to_mesh(mesh_t)
+    bm_t.free()
+    obj_t = bpy.data.objects.new("PalmTrunk", mesh_t)
+    obj_t.data.materials.append(bark_mat)
+    bpy.context.scene.collection.objects.link(obj_t)
+
+    # Small coconut cluster tucked under crown
+    bm_c = bmesh.new()
+    for i in range(5):
+        a = (i / 5.0) * math.tau + 0.3
+        cpos = top_pos + Vector((math.cos(a) * 0.22, math.sin(a) * 0.22, -0.18))
+        bmesh.ops.create_icosphere(bm_c, subdivisions=1, radius=0.12, matrix=Matrix.Translation(cpos))
+    mesh_c = bpy.data.meshes.new("PalmCoconuts")
+    bm_c.to_mesh(mesh_c)
+    bm_c.free()
+    obj_c = bpy.data.objects.new("PalmCoconuts", mesh_c)
+    obj_c.data.materials.append(coco_mat)
+    bpy.context.scene.collection.objects.link(obj_c)
+
+    # 16 gracefully arching pinnate alpha-cutout palm fronds (upper upright tier + lower drooping tier)
+    bm_f = bmesh.new()
+    uv_l = bm_f.loops.layers.uv.new("UVMap")
+    for tier_idx, (count, pitch_min, pitch_max, flen, fw, z_off) in enumerate([
+        (9, 76.0, 102.0, 3.35, 1.55, -0.05),  # Lower sweeping/drooping fronds
+        (7, 42.0, 68.0,  2.85, 1.35,  0.12),  # Upper arching crown fronds
+    ]):
+        base_yaw = rng.uniform(0.0, math.tau)
+        for i in range(count):
+            ang = base_yaw + (i / float(count)) * math.tau + rng.uniform(-0.18, 0.18)
+            pitch = math.radians(rng.uniform(pitch_min, pitch_max))
+            roll = math.radians(rng.uniform(-12.0, 12.0))
+            rot = Matrix.Rotation(ang, 4, "Z") @ Matrix.Rotation(pitch, 4, "X") @ Matrix.Rotation(roll, 4, "Y")
+            # Arched 3-quad frond that curves gracefully downward at the tip
+            hw = fw * 0.5
+            pts = [
+                Vector((-hw * 0.55, 0.0, 0.0)),
+                Vector(( hw * 0.55, 0.0, 0.0)),
+                Vector((-hw,        0.32, flen * 0.38)),
+                Vector(( hw,        0.32, flen * 0.38)),
+                Vector((-hw * 0.92, 0.14, flen * 0.72)),
+                Vector(( hw * 0.92, 0.14, flen * 0.72)),
+                Vector((-hw * 0.45,-0.55, flen)),
+                Vector(( hw * 0.45,-0.55, flen)),
+            ]
+            uvs = [
+                (0.0, 0.0), (1.0, 0.0),
+                (0.0, 0.38), (1.0, 0.38),
+                (0.0, 0.72), (1.0, 0.72),
+                (0.0, 1.0), (1.0, 1.0),
+            ]
+            origin = top_pos + Vector((0.0, 0.0, z_off))
+            verts = [bm_f.verts.new(origin + (rot @ p)) for p in pts]
+            for q in [(0, 1, 3, 2), (2, 3, 5, 4), (4, 5, 7, 6)]:
+                f = bm_f.faces.new([verts[idx] for idx in q])
+                for loop, idx in zip(f.loops, q):
+                    loop[uv_l].uv = uvs[idx]
+
+    mesh_f = bpy.data.meshes.new("PalmFronds")
+    bm_f.to_mesh(mesh_f)
+    bm_f.free()
+    obj_f = bpy.data.objects.new("PalmFronds", mesh_f)
+    obj_f.data.materials.append(frond_mat)
+    bpy.context.scene.collection.objects.link(obj_f)
+    export_glb([obj_t, obj_c, obj_f], os.path.join(OUT_DIR, filename))
+
+
 if __name__ == "__main__":
-    # Upgraded dense leafy trees (replacing smooth blobs with real multi-layer alpha-cutout canopies!)
+    # Upgraded dense leafy trees & feathery palms!
+    build_palm_tree("palm_tall.glb", 9.6, 0.45, 501)
+    build_palm_tree("palm_curved.glb", 8.4, 1.85, 502)
     build_pine_tree("pine_tree.glb", 101)
     build_leafy_canopy_tree("shade_tree_a.glb", "leaf_broadleaf.png", 3.6, 2.8, 48, (0.94, 1.0, 0.88), 201)
     build_leafy_canopy_tree("shade_tree_b.glb", "leaf_tropical.png", 4.1, 3.1, 52, (0.86, 0.98, 0.84), 202)
@@ -305,4 +419,4 @@ if __name__ == "__main__":
     build_grass_or_fern_clump("grass_dry_tall.glb", "grass_dry_tall.png", 0.65, 1.55, 1.05, 10, 16.0, 402)
     build_grass_or_fern_clump("fern_cluster.glb", "fern_frond.png", 0.35, 1.45, 1.15, 9, 32.0, 403)
     build_grass_or_fern_clump("wildflower_patch.glb", "wildflower_tuft.png", 0.55, 1.30, 0.78, 9, 14.0, 404)
-    print("Stage 2.2 dense foliage, tree & 3D grass prop generation complete.")
+    print("Stage 2.2 dense foliage, palm, tree & 3D grass prop generation complete.")

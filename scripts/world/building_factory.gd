@@ -72,11 +72,12 @@ static func build_downtown_tower(parent: Node3D, pos: Vector3, width: float, dep
 	parent.add_child(root)
 
 	var total_h := float(floors) * 3.5 + 1.5
-	var concrete_mat := MaterialLibrary.get_pbr("concrete", Vector3(0.22, 0.22, 0.22), tint, 0.80)
-	var podium_mat := MaterialLibrary.get_pbr("plaster", Vector3(0.26, 0.26, 0.26), tint.darkened(0.18), 0.82)
-	var trim_mat := MaterialLibrary.get_flat(Color(0.24, 0.27, 0.31), 0.55, 0.25)
+	var warm_tint := tint.lerp(Color(0.76, 0.72, 0.66), 0.34)
+	var concrete_mat := MaterialLibrary.get_pbr("concrete", Vector3(0.22, 0.22, 0.22), warm_tint, 0.84)
+	var podium_mat := MaterialLibrary.get_pbr("plaster", Vector3(0.26, 0.26, 0.26), warm_tint.darkened(0.24), 0.86)
+	var trim_mat := MaterialLibrary.get_flat(Color(0.20, 0.22, 0.25), 0.62, 0.22)
 	var win_mat := MaterialLibrary.get_dynamic_window_material()
-	var sign_mat := MaterialLibrary.get_flat(sign_col, 0.4, 0.1, sign_col, 0.65)
+	var sign_mat := MaterialLibrary.get_flat(sign_col, 0.4, 0.1, sign_col, 0.75)
 
 	# Foundation skirt (prevents floating on gentle slopes)
 	_add_box(root, Vector3(width + 1.2, 2.4, depth + 1.2), Vector3(0.0, -0.8, 0.0), podium_mat, true)

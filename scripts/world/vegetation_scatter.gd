@@ -65,7 +65,9 @@ static func _collect_meshes(node: Node, parent_xf: Transform3D, out_parts: Array
 						fixed.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 						fixed.alpha_scissor_threshold = 0.45
 						fixed.cull_mode = BaseMaterial3D.CULL_DISABLED
-						fixed.roughness = 0.88
+						fixed.roughness = 0.86
+						fixed.backlight_enabled = true
+						fixed.backlight = Color(0.24, 0.34, 0.14)
 						target_mesh.surface_set_material(s, fixed)
 			out_parts.append({ "mesh": target_mesh, "xform": xf })
 	for child in node.get_children():

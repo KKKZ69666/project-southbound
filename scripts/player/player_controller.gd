@@ -85,7 +85,31 @@ func _setup_model() -> void:
 
 func _configure_meshes(node: Node) -> void:
 	if node is MeshInstance3D:
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		var mi := node as MeshInstance3D
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if mi.mesh:
+			for s in range(mi.mesh.get_surface_count()):
+				var mat := mi.get_active_material(s)
+				if mat is BaseMaterial3D:
+					var bm := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
+					var mname := bm.resource_name.to_lower()
+					if mname.contains("casualsuit") or mname.contains("cloth") or mname.contains("shirt"):
+						bm.roughness = 0.86
+						bm.metallic = 0.0
+						bm.specular = 0.24
+					elif mname.contains("body"):
+						bm.roughness = 0.66
+						bm.metallic = 0.0
+						bm.specular = 0.34
+					elif mname.contains("shoe"):
+						bm.roughness = 0.56
+						bm.metallic = 0.04
+						bm.specular = 0.42
+					elif mname.contains("short") or mname.contains("eyebrow"):
+						bm.roughness = 0.78
+						bm.metallic = 0.0
+						bm.specular = 0.26
+					mi.set_surface_override_material(s, bm)
 	for c in node.get_children():
 		_configure_meshes(c)
 
