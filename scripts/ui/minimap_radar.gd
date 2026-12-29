@@ -32,18 +32,18 @@ func _draw() -> void:
 		var ocean_top := maxf(center.y - radius, coast_sy)
 		draw_rect(Rect2(center.x - radius, ocean_top, radius * 2.0, (center.y + radius) - ocean_top), Color(0.08, 0.28, 0.44, 0.55))
 
-	# Draw road grid lines clamped inside radar circle (Stage 1 + Stage 2 arterials)
+	# Draw road grid lines clamped inside radar circle (Extended Stage 2 arterials)
 	var road_col := Color(0.38, 0.40, 0.44, 0.9)
-	for road_x in [-132.0, -64.0, 0.0, 64.0, 132.0]:
+	for road_x in [-264.0, -132.0, -64.0, 0.0, 64.0, 132.0, 264.0]:
 		var sx: float = center.x + (float(road_x) - p_pos.x) * map_scale
 		if absf(sx - center.x) < radius - 4.0:
 			var dy := sqrt(maxf(0.0, radius * radius - (sx - center.x) * (sx - center.x)))
-			draw_line(Vector2(sx, center.y - dy + 3.0), Vector2(sx, center.y + dy - 3.0), road_col, 4.5 if road_x == 0.0 else 2.8)
-	for road_z in [-144.0, -64.0, 0.0, 64.0, 144.0]:
+			draw_line(Vector2(sx, center.y - dy + 3.0), Vector2(sx, center.y + dy - 3.0), road_col, 4.5 if road_x == 0.0 else 2.6)
+	for road_z in [-264.0, -144.0, -64.0, 0.0, 64.0, 144.0]:
 		var sy: float = center.y + (float(road_z) - p_pos.z) * map_scale
 		if absf(sy - center.y) < radius - 4.0:
 			var dx := sqrt(maxf(0.0, radius * radius - (sy - center.y) * (sy - center.y)))
-			draw_line(Vector2(center.x - dx + 3.0, sy), Vector2(center.x + dx - 3.0, sy), road_col, 4.5 if road_z == 0.0 else 2.8)
+			draw_line(Vector2(center.x - dx + 3.0, sy), Vector2(center.x + dx - 3.0, sy), road_col, 4.5 if road_z == 0.0 else 2.6)
 
 	# Central Bundaran Simpang 87 landmark dot
 	var bund := center + Vector2(-p_pos.x, -p_pos.z) * map_scale

@@ -13,11 +13,11 @@ func _build_ocean() -> void:
 	water_mesh = MeshInstance3D.new()
 	water_mesh.name = "OceanSurface"
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(1400.0, 620.0)
-	plane.subdivide_width = 56
-	plane.subdivide_depth = 32
+	plane.size = Vector2(2000.0, 760.0)
+	plane.subdivide_width = 64
+	plane.subdivide_depth = 36
 	water_mesh.mesh = plane
-	water_mesh.position = Vector3(0.0, TerrainSampler.SEA_LEVEL, 470.0)
+	water_mesh.position = Vector3(0.0, TerrainSampler.SEA_LEVEL, 540.0)
 	water_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	water_mat = ShaderMaterial.new()
@@ -30,10 +30,10 @@ func _build_ocean() -> void:
 	floor_body.name = "SeabedCollision"
 	floor_body.collision_layer = 1
 	floor_body.collision_mask = 0
-	floor_body.position = Vector3(0.0, -5.8, 470.0)
+	floor_body.position = Vector3(0.0, -6.2, 540.0)
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(1400.0, 1.0, 620.0)
+	box.size = Vector3(2000.0, 1.0, 760.0)
 	cs.shape = box
 	floor_body.add_child(cs)
 	add_child(floor_body)

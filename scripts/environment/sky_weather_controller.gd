@@ -1,11 +1,14 @@
 class_name SkyWeatherController
 extends Node3D
-## Dynamic Day / Sunset / Night lighting + Atmospheric Sky + Modular Weather system
-## for MILESTONE 87 (Stage 2). Mobile-optimized for Android.
+## Coordinated WorldEnvironmentController for MILESTONE 87 (Extended Stage 2).
+## Drives continuous 24-hour sun/moon lighting, sky gradients, shadows, streetlamps/windows,
+## fog, rain particles, wet surfaces, and ocean reflections from WorldTimeManager + WeatherManager.
 
 signal time_of_day_changed(hour: float, phase: String)
 signal weather_changed(weather: String)
 
+var time_manager: WorldTimeManager
+var weather_manager: WeatherManager
 var world_env: WorldEnvironment
 var sky_mat: ProceduralSkyMaterial
 var sun_light: DirectionalLight3D
@@ -13,17 +16,45 @@ var rain_particles: GPUParticles3D
 var ocean_water: OceanWater
 var follow_target: Node3D
 
-# 0.0..24.0 hours; starts at 15.2 (warm GTA-SA golden afternoon)
-var time_of_day: float = 15.2
-var time_scale: float = 0.04 # ~1 game hour per 25 real minutes (gentle live progression)
+# Backwards-compatible properties read by Stage 2 tools
+var time_of_day: float = 15.0
 var cycle_enabled: bool = true
-var current_weather: String = "clear" # "clear", "cloudy", "rain", "foggy"
+var current_weather: String = "clear"
 var current_phase: String = "day"
 
-var _base_fog_density: float = 0.0012
+var _base_fog_density: float = 0.0011
 var _quality_preset: String = "medium"
+var _max_rain_amount: int = 320
+var _last_wetness: float = -1.0
+
+# Smooth 24-hour keyframe palette table: [hour, sky_top, sky_horizon, sun_color, sun_energy, ambient_energy]
+const TIME_KEYS := [
+	[0.0,  Color(0.02, 0.04, 0.10), Color(0.07, 0.10, 0.19), Color(0.48, 0.60, 0.86), 0.30, 0.22],
+	[3.0,  Color(0.02, 0.04, 0.11), Color(0.08, 0.11, 0.20), Color(0.48, 0.60, 0.86), 0.28, 0.21],
+	[4.0,  Color(0.04, 0.07, 0.16), Color(0.16, 0.16, 0.28), Color(0.56, 0.62, 0.84), 0.30, 0.23],
+	[5.0,  Color(0.10, 0.16, 0.34), Color(0.62, 0.38, 0.32), Color(0.95, 0.62, 0.42), 0.52, 0.30],
+	[6.0,  Color(0.18, 0.34, 0.62), Color(0.92, 0.62, 0.40), Color(1.00, 0.78, 0.56), 0.88, 0.38],
+	[7.0,  Color(0.16, 0.40, 0.74), Color(0.86, 0.74, 0.56), Color(1.00, 0.90, 0.76), 1.12, 0.44],
+	[9.0,  Color(0.13, 0.42, 0.78), Color(0.76, 0.80, 0.84), Color(1.00, 0.95, 0.86), 1.28, 0.48],
+	[12.0, Color(0.11, 0.40, 0.80), Color(0.74, 0.82, 0.88), Color(1.00, 0.97, 0.90), 1.36, 0.52],
+	[15.0, Color(0.14, 0.38, 0.72), Color(0.84, 0.69, 0.50), Color(1.00, 0.91, 0.76), 1.28, 0.46],
+	[17.0, Color(0.19, 0.32, 0.60), Color(0.94, 0.58, 0.34), Color(1.00, 0.72, 0.44), 1.05, 0.40],
+	[18.0, Color(0.22, 0.22, 0.46), Color(0.95, 0.44, 0.22), Color(1.00, 0.52, 0.26), 0.78, 0.34],
+	[19.0, Color(0.06, 0.09, 0.22), Color(0.24, 0.20, 0.30), Color(0.58, 0.64, 0.86), 0.36, 0.25],
+	[21.0, Color(0.03, 0.05, 0.12), Color(0.09, 0.12, 0.22), Color(0.50, 0.62, 0.88), 0.32, 0.23],
+	[24.0, Color(0.02, 0.04, 0.10), Color(0.07, 0.10, 0.19), Color(0.48, 0.60, 0.86), 0.30, 0.22],
+]
 
 func _ready() -> void:
+	time_manager = WorldTimeManager.new()
+	time_manager.name = "WorldTimeManager"
+	add_child(time_manager)
+
+	weather_manager = WeatherManager.new()
+	weather_manager.name = "WeatherManager"
+	weather_manager.time_manager = time_manager
+	add_child(weather_manager)
+
 	_setup_environment()
 	_setup_rain_emitter()
 	GameSettings.graphics_preset_changed.connect(_apply_graphics_preset)
@@ -37,8 +68,8 @@ func _setup_environment() -> void:
 
 	var sky := Sky.new()
 	sky_mat = ProceduralSkyMaterial.new()
-	sky_mat.sky_curve = 0.14
-	sky_mat.sun_angle_max = 20.0
+	sky_mat.sky_curve = 0.15
+	sky_mat.sun_angle_max = 18.0
 	sky_mat.sun_curve = 0.07
 	sky.sky_material = sky_mat
 
@@ -54,8 +85,8 @@ func _setup_environment() -> void:
 	env.adjustment_saturation = 1.06
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.76, 0.68, 0.58)
-	env.fog_density = 0.0012
-	env.fog_sky_affect = 0.28
+	env.fog_density = 0.0011
+	env.fog_sky_affect = 0.26
 	world_env.environment = env
 	add_child(world_env)
 
@@ -71,7 +102,7 @@ func _setup_environment() -> void:
 func _setup_rain_emitter() -> void:
 	rain_particles = GPUParticles3D.new()
 	rain_particles.name = "RainParticles"
-	rain_particles.amount = 360
+	rain_particles.amount = 320
 	rain_particles.lifetime = 0.85
 	rain_particles.emitting = false
 	rain_particles.visibility_aabb = AABB(Vector3(-24, -12, -24), Vector3(48, 28, 48))
@@ -82,48 +113,56 @@ func _setup_rain_emitter() -> void:
 	proc.direction = Vector3(0.08, -1.0, 0.04)
 	proc.spread = 3.0
 	proc.initial_velocity_min = 18.0
-	proc.initial_velocity_max = 24.0
+	proc.initial_velocity_max = 26.0
 	proc.gravity = Vector3(0.0, -9.8, 0.0)
 	rain_particles.process_material = proc
 
 	var streak := BoxMesh.new()
 	streak.size = Vector3(0.02, 0.65, 0.02)
 	var rmat := StandardMaterial3D.new()
-	rmat.albedo_color = Color(0.74, 0.82, 0.90, 0.45)
+	rmat.albedo_color = Color(0.74, 0.82, 0.90, 0.48)
 	rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	streak.material = rmat
 	rain_particles.draw_pass_1 = streak
 	add_child(rain_particles)
 
-func _process(delta: float) -> void:
-	if cycle_enabled:
-		time_of_day = fmod(time_of_day + delta * time_scale, 24.0)
-		_update_lighting()
-	if rain_particles and follow_target and is_instance_valid(follow_target):
-		rain_particles.global_position = follow_target.global_position + Vector3(0.0, 14.0, 0.0)
+func _process(_delta: float) -> void:
+	if time_manager:
+		time_manager.set_paused(not cycle_enabled)
+		time_of_day = time_manager.total_hours
+	if weather_manager and follow_target and is_instance_valid(follow_target):
+		weather_manager.current_region = TerrainSampler.get_region(follow_target.global_position.x, follow_target.global_position.z)
+		if rain_particles:
+			rain_particles.global_position = follow_target.global_position + Vector3(0.0, 14.0, 0.0)
+	_update_lighting()
 
 func set_time_preset(preset: String) -> void:
+	if not time_manager:
+		return
 	match preset.to_lower():
+		"sunrise":
+			time_manager.set_time(5.8, 0.0)
 		"day":
-			time_of_day = 14.5
+			time_manager.set_time(14.5, 0.0)
 		"sunset":
-			time_of_day = 17.65
+			time_manager.set_time(17.7, 0.0)
 		"night":
-			time_of_day = 22.0
+			time_manager.set_time(22.0, 0.0)
 		_:
-			time_of_day = 15.2
+			time_manager.set_time(15.0, 0.0)
+	time_of_day = time_manager.total_hours
 	_update_lighting()
 	time_of_day_changed.emit(time_of_day, current_phase)
 
-func set_weather(mode: String) -> void:
-	var m := mode.to_lower()
-	if m not in ["clear", "cloudy", "rain", "foggy"]:
-		m = "clear"
-	current_weather = m
-	if rain_particles:
-		rain_particles.emitting = (current_weather == "rain")
-	MaterialLibrary.set_surface_wetness(0.92 if current_weather == "rain" else 0.0)
+func set_weather(mode: String, instant: bool = true) -> void:
+	if not weather_manager:
+		return
+	if instant:
+		weather_manager.set_weather_instant(mode)
+	else:
+		weather_manager.transition_to(mode, 18.0)
+	current_weather = weather_manager.current_weather.to_lower()
 	_update_lighting()
 	weather_changed.emit(current_weather)
 
@@ -135,101 +174,112 @@ func _apply_graphics_preset(preset: String) -> void:
 		"low":
 			sun_light.directional_shadow_max_distance = 48.0
 			sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-			_base_fog_density = 0.0020
-			if rain_particles:
-				rain_particles.amount = 160
+			_base_fog_density = 0.0019
+			_max_rain_amount = 120
 		"medium":
 			sun_light.directional_shadow_max_distance = 90.0
 			sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-			_base_fog_density = 0.0013
-			if rain_particles:
-				rain_particles.amount = 320
+			_base_fog_density = 0.0012
+			_max_rain_amount = 280
 		"high":
 			sun_light.directional_shadow_max_distance = 145.0
 			sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-			_base_fog_density = 0.0010
-			if rain_particles:
-				rain_particles.amount = 480
+			_base_fog_density = 0.00095
+			_max_rain_amount = 480
 		"ultra":
 			sun_light.directional_shadow_max_distance = 195.0
 			sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-			_base_fog_density = 0.00085
-			if rain_particles:
-				rain_particles.amount = 640
+			_base_fog_density = 0.00080
+			_max_rain_amount = 700
 	if ocean_water:
 		ocean_water.set_quality(_quality_preset)
 	_update_lighting()
+
+func _sample_time_palette(h: float) -> Array:
+	var hr := fposmod(h, 24.0)
+	for i in range(TIME_KEYS.size() - 1):
+		var k0: Array = TIME_KEYS[i]
+		var k1: Array = TIME_KEYS[i + 1]
+		var h0: float = float(k0[0])
+		var h1: float = float(k1[0])
+		if hr >= h0 and hr <= h1:
+			var t := clampf((hr - h0) / maxf(0.001, h1 - h0), 0.0, 1.0)
+			# Smoothstep for silky continuous transitions
+			t = t * t * (3.0 - 2.0 * t)
+			return [
+				(k0[1] as Color).lerp(k1[1] as Color, t),
+				(k0[2] as Color).lerp(k1[2] as Color, t),
+				(k0[3] as Color).lerp(k1[3] as Color, t),
+				lerpf(float(k0[4]), float(k1[4]), t),
+				lerpf(float(k0[5]), float(k1[5]), t),
+			]
+	return [TIME_KEYS[0][1], TIME_KEYS[0][2], TIME_KEYS[0][3], TIME_KEYS[0][4], TIME_KEYS[0][5]]
 
 func _update_lighting() -> void:
 	if not world_env or not sun_light or not sky_mat:
 		return
 	var env := world_env.environment
-	var h := time_of_day
+	var h := time_manager.total_hours if time_manager else time_of_day
+	time_of_day = h
 
-	# Compute normalized sun elevation: 6:00 sunrise -> 12:00 zenith -> 18:00 sunset
-	var sun_angle := (h - 6.0) / 12.0 * PI
-	var sun_elev := sin(sun_angle) # +1 at noon, 0 at 6/18, -1 at midnight
+	var pal := _sample_time_palette(h)
+	var top_col: Color = pal[0]
+	var hor_col: Color = pal[1]
+	var sun_col: Color = pal[2]
+	var sun_eng: float = float(pal[3])
+	var amb_eng: float = float(pal[4])
 
-	var is_night := sun_elev < -0.05
-	var sunset_factor := 1.0 - clampf(absf(sun_elev - 0.12) / 0.30, 0.0, 1.0)
-	var night_factor := clampf((-sun_elev + 0.08) / 0.28, 0.0, 1.0)
+	# Smooth directional sun/moon movement across the sky
+	var is_night := (h < 5.0 or h >= 19.0)
+	if is_night:
+		# Subtle moon arc across night sky (stable shadow direction, no sudden flips)
+		var night_t := fposmod(h - 19.0, 24.0) / 10.0
+		var moon_yaw := lerpf(125.0, 165.0, clampf(night_t, 0.0, 1.0))
+		sun_light.rotation_degrees = Vector3(-34.0, moon_yaw, 0.0)
+	else:
+		var day_t := clampf((h - 5.0) / 14.0, 0.0, 1.0) # 0 at 05:00 -> 0.5 at 12:00 -> 1.0 at 19:00
+		var elev := sin(day_t * PI)
+		var pitch := -clampf(elev * 66.0 + 7.0, 7.0, 73.0)
+		var yaw := lerpf(78.0, -78.0, day_t)
+		sun_light.rotation_degrees = Vector3(pitch, yaw, 0.0)
 
-	if night_factor > 0.6:
+	# Compute night/dusk factor for streetlamps & glowing building windows
+	var night_factor := 0.0
+	if h >= 19.0 or h < 5.0:
+		night_factor = 1.0
+	elif h >= 17.5:
+		night_factor = clampf((h - 17.5) / 1.5, 0.0, 1.0)
+	elif h >= 5.0 and h < 6.5:
+		night_factor = 1.0 - clampf((h - 5.0) / 1.5, 0.0, 1.0)
+
+	if night_factor > 0.65:
 		current_phase = "night"
-	elif sunset_factor > 0.45:
+	elif (h >= 17.0 and h < 19.0) or (h >= 5.0 and h < 6.5):
 		current_phase = "sunset"
 	else:
 		current_phase = "day"
 
-	# Sun/Moon direction
-	if is_night:
-		sun_light.rotation_degrees = Vector3(-34.0, 142.0, 0.0)
-	else:
-		var pitch := -clampf(sun_elev * 62.0 + 10.0, 9.0, 68.0)
-		var yaw := lerpf(55.0, -72.0, clampf((h - 6.0) / 12.0, 0.0, 1.0))
-		sun_light.rotation_degrees = Vector3(pitch, yaw, 0.0)
+	# Coordinate WeatherManager outputs with Time-of-Day lighting
+	var cloud := weather_manager.cloud_cover if weather_manager else 0.08
+	var sun_mul := weather_manager.sun_multiplier if weather_manager else 1.0
+	var fog_bonus := weather_manager.fog_density_bonus if weather_manager else 0.0
+	var rain_int := weather_manager.rain_intensity if weather_manager else 0.0
+	var wetness := weather_manager.surface_wetness if weather_manager else 0.0
 
-	# Base Day -> Sunset -> Night palettes (GTA SA-inspired warm daylight, amber sunset, moonlit indigo night)
-	var day_top := Color(0.14, 0.38, 0.72)
-	var day_hor := Color(0.84, 0.68, 0.50)
-	var set_top := Color(0.24, 0.24, 0.48)
-	var set_hor := Color(0.95, 0.48, 0.24)
-	var ngt_top := Color(0.03, 0.05, 0.12)
-	var ngt_hor := Color(0.09, 0.13, 0.22)
+	if weather_manager:
+		current_weather = weather_manager.current_weather.to_lower()
 
-	var top_col := day_top.lerp(set_top, sunset_factor).lerp(ngt_top, night_factor)
-	var hor_col := day_hor.lerp(set_hor, sunset_factor).lerp(ngt_hor, night_factor)
+	# Desaturate & cool sky gradually with cloud cover (keeping night dark, not gray-bright)
+	var overcast_top := Color(0.28, 0.32, 0.38).lerp(Color(0.05, 0.06, 0.10), night_factor)
+	var overcast_hor := Color(0.50, 0.54, 0.58).lerp(Color(0.08, 0.10, 0.16), night_factor)
+	top_col = top_col.lerp(overcast_top, cloud * 0.72)
+	hor_col = hor_col.lerp(overcast_hor, cloud * 0.75)
 
-	var sun_col := Color(1.0, 0.91, 0.76).lerp(Color(1.0, 0.58, 0.28), sunset_factor).lerp(Color(0.54, 0.66, 0.90), night_factor)
-	var sun_eng := lerpf(1.28, 0.95, sunset_factor)
-	sun_eng = lerpf(sun_eng, 0.34, night_factor)
-	var amb_eng := lerpf(0.46, 0.36, sunset_factor)
-	amb_eng = lerpf(amb_eng, 0.24, night_factor)
+	sun_eng = maxf(sun_eng * sun_mul, 0.22 if is_night else 0.32)
+	amb_eng = maxf(amb_eng * lerpf(1.0, 0.85, rain_int), 0.28 if is_night else 0.30)
 
-	var fog_col := hor_col.lerp(Color(0.72, 0.66, 0.58), 0.25)
-	var fog_den := _base_fog_density
-
-	# Apply Weather modulation
-	match current_weather:
-		"cloudy":
-			top_col = top_col.lerp(Color(0.36, 0.40, 0.46), 0.55)
-			hor_col = hor_col.lerp(Color(0.56, 0.59, 0.63), 0.55)
-			sun_eng *= 0.62
-			fog_col = hor_col
-			fog_den *= 1.65
-		"rain":
-			top_col = top_col.lerp(Color(0.20, 0.24, 0.30), 0.72)
-			hor_col = hor_col.lerp(Color(0.38, 0.42, 0.48), 0.72)
-			sun_eng *= 0.42
-			amb_eng *= 0.85
-			fog_col = hor_col
-			fog_den = maxf(fog_den * 2.4, 0.0028)
-		"foggy":
-			top_col = top_col.lerp(Color(0.64, 0.68, 0.70), 0.55)
-			hor_col = hor_col.lerp(Color(0.74, 0.76, 0.78), 0.72)
-			sun_eng *= 0.58
-			fog_col = hor_col
-			fog_den = 0.0052
+	var fog_col := hor_col.lerp(Color(0.68, 0.66, 0.62).lerp(Color(0.08, 0.10, 0.16), night_factor), 0.25)
+	var fog_den := _base_fog_density + fog_bonus
 
 	sky_mat.sky_top_color = top_col
 	sky_mat.sky_horizon_color = hor_col
@@ -243,7 +293,20 @@ func _update_lighting() -> void:
 	env.fog_density = fog_den
 	env.tonemap_exposure = lerpf(0.94, 0.86, night_factor)
 
-	# Drive glowing streetlights & building windows automatically at dusk/night
-	MaterialLibrary.set_night_illumination(maxf(night_factor, sunset_factor * 0.45))
+	# Drive rain particles proportionally to rain_intensity & graphics preset
+	if rain_particles:
+		var should_emit := rain_int > 0.05
+		rain_particles.emitting = should_emit
+		if should_emit:
+			var target_amt := maxi(48, int(round(float(_max_rain_amount) * clampf(rain_int, 0.35, 1.0))))
+			if absi(rain_particles.amount - target_amt) > 32:
+				rain_particles.amount = target_amt
+
+	# Non-destructive shared material updates (only when wetness changes meaningfully)
+	if absf(wetness - _last_wetness) > 0.015:
+		_last_wetness = wetness
+		MaterialLibrary.set_surface_wetness(wetness)
+
+	MaterialLibrary.set_night_illumination(night_factor)
 	if ocean_water:
 		ocean_water.set_sky_tint(hor_col)

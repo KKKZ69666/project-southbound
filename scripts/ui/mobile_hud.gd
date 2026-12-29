@@ -14,6 +14,7 @@ var sky_weather: SkyWeatherController
 var _gameplay_root: Control
 var _radar: MinimapRadar
 var _district_label: Label
+var _clock_label: Label
 var _health_bar: ProgressBar
 var _stamina_bar: ProgressBar
 var _status_label: Label
@@ -49,6 +50,26 @@ func bind_world(p: Node3D, cam: Node3D) -> void:
 
 func bind_environment(sw: SkyWeatherController) -> void:
 	sky_weather = sw
+	if sky_weather and sky_weather.time_manager:
+		if not sky_weather.time_manager.time_changed.is_connected(_on_world_time_changed):
+			sky_weather.time_manager.time_changed.connect(_on_world_time_changed)
+	if sky_weather and sky_weather.weather_manager:
+		if not sky_weather.weather_manager.weather_changed.is_connected(_on_weather_changed):
+			sky_weather.weather_manager.weather_changed.connect(_on_weather_changed)
+	_refresh_clock_label()
+
+func _on_world_time_changed(_h: int, _m: int, _d: int) -> void:
+	_refresh_clock_label()
+
+func _on_weather_changed(_cur: String, _tgt: String) -> void:
+	_refresh_clock_label()
+
+func _refresh_clock_label() -> void:
+	if not _clock_label or not sky_weather or not sky_weather.time_manager:
+		return
+	var tm := sky_weather.time_manager
+	var w_txt := sky_weather.weather_manager.get_weather_display_name() if sky_weather.weather_manager else "Clear"
+	_clock_label.text = "%s  •  Day %d  •  %s" % [tm.get_formatted_time(), tm.current_day, w_txt]
 
 func _connect_events() -> void:
 	GameEvents.player_stats_changed.connect(_on_stats_changed)
@@ -104,10 +125,10 @@ func _build_ui() -> void:
 	cam_pad.anchor_bottom = 1.0
 	_gameplay_root.add_child(cam_pad)
 
-	# Top-Left: Circular Minimap Radar + District Name
+	# Top-Left: Circular Minimap Radar + District Name + 24h World Clock
 	var tl := VBoxContainer.new()
 	tl.position = Vector2(18, 16)
-	tl.add_theme_constant_override("separation", 6)
+	tl.add_theme_constant_override("separation", 5)
 	tl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_gameplay_root.add_child(tl)
 
@@ -121,6 +142,14 @@ func _build_ui() -> void:
 	_district_label.add_theme_color_override("font_outline_color", Color(0.05, 0.05, 0.06, 0.9))
 	_district_label.add_theme_constant_override("outline_size", 4)
 	tl.add_child(_district_label)
+
+	_clock_label = Label.new()
+	_clock_label.text = "15:00  •  Day 1  •  Clear"
+	_clock_label.add_theme_font_size_override("font_size", 13)
+	_clock_label.add_theme_color_override("font_color", Color(0.92, 0.95, 0.98))
+	_clock_label.add_theme_color_override("font_outline_color", Color(0.04, 0.05, 0.07, 0.92))
+	_clock_label.add_theme_constant_override("outline_size", 4)
+	tl.add_child(_clock_label)
 
 	# Top-Right: RyuDX Health, Stamina, Status + Pause & Cam Zoom buttons
 	var tr := VBoxContainer.new()
@@ -393,31 +422,38 @@ func _build_pause_panel() -> void:
 	time_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	time_row.add_theme_constant_override("separation", 6)
 	vb.add_child(time_row)
-	for tp in ["day", "sunset", "night"]:
+	for tp in ["sunrise", "day", "sunset", "night"]:
 		var tb := Button.new()
 		tb.text = tp.capitalize()
-		tb.custom_minimum_size = Vector2(88, 32)
+		tb.custom_minimum_size = Vector2(76, 30)
 		_style_action_button(tb, Color(0.95, 0.74, 0.34), 10)
 		tb.pressed.connect(func():
 			if sky_weather:
 				sky_weather.set_time_preset(tp)
-				_on_notification_requested("Time set to %s" % tp.capitalize(), 2.0)
+				_on_notification_requested("Time: %s" % tp.capitalize(), 2.0)
 		)
 		time_row.add_child(tb)
 
 	var wx_row := HBoxContainer.new()
 	wx_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	wx_row.add_theme_constant_override("separation", 6)
+	wx_row.add_theme_constant_override("separation", 5)
 	vb.add_child(wx_row)
-	for wp in ["clear", "cloudy", "rain", "foggy"]:
+	for wp in [
+		["CLEAR", "Clear"],
+		["PARTLY_CLOUDY", "Cloudy"],
+		["OVERCAST", "Overcast"],
+		["FOGGY", "Fog"],
+		["LIGHT_RAIN", "Rain"],
+		["HEAVY_RAIN", "Storm"],
+	]:
 		var wb := Button.new()
-		wb.text = wp.capitalize()
-		wb.custom_minimum_size = Vector2(78, 32)
+		wb.text = wp[1]
+		wb.custom_minimum_size = Vector2(64, 30)
 		_style_action_button(wb, Color(0.58, 0.82, 0.86), 10)
 		wb.pressed.connect(func():
 			if sky_weather:
-				sky_weather.set_weather(wp)
-				_on_notification_requested("Weather: %s" % wp.capitalize(), 2.0)
+				sky_weather.set_weather(wp[0], false)
+				_on_notification_requested("Weather transitioning to %s" % wp[1], 2.0)
 		)
 		wx_row.add_child(wb)
 

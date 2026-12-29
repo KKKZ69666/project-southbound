@@ -679,14 +679,14 @@ func _build_distant_landmarks() -> void:
 	ridge_mat.metallic = 0.0
 	ridge_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 
-	# Build a continuous sculpted mountain range arc wrapping North & West behind the 600m world
-	_build_mountain_arc(dist, ridge_mat, Vector3(0.0, -4.0, -395.0), 960.0, 145.0, 96.0, 0.0)
-	_build_mountain_arc(dist, ridge_mat, Vector3(-415.0, -4.0, -40.0), 720.0, 130.0, 74.0, 90.0)
+	# Build a continuous sculpted mountain range arc wrapping North & West behind the 840m world
+	_build_mountain_arc(dist, ridge_mat, Vector3(0.0, -4.0, -535.0), 1240.0, 175.0, 118.0, 0.0)
+	_build_mountain_arc(dist, ridge_mat, Vector3(-545.0, -4.0, -60.0), 980.0, 160.0, 96.0, 90.0)
 
 func _build_mountain_arc(parent: Node3D, mat: Material, center: Vector3, length: float,
 		depth: float, max_h: float, rot_y_deg: float) -> void:
-	var cols := 44
-	var rows := 10
+	var cols := 52
+	var rows := 12
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
@@ -695,22 +695,21 @@ func _build_mountain_arc(parent: Node3D, mat: Material, center: Vector3, length:
 	for r in range(rows + 1):
 		var v_row: Array[Vector3] = []
 		var c_row: Array[Color] = []
-		var tz := float(r) / float(rows) # 0..1 across ridge depth
-		var profile := sin(tz * PI) # 0 at front/back base, 1 at crest
+		var tz := float(r) / float(rows)
+		var profile := sin(tz * PI)
 		for c in range(cols + 1):
-			var tx := float(c) / float(cols) # 0..1 along range
+			var tx := float(c) / float(cols)
 			var lx := (tx - 0.5) * length
 			var lz := (tz - 0.5) * depth
 			var end_fade := sin(tx * PI)
-			# Multi-octave ridge silhouette (natural jagged peaks, no cones)
-			var w1 := 0.55 + 0.45 * sin(tx * 11.5 + 0.7)
-			var w2 := 0.50 + 0.50 * cos(tx * 23.0 - 1.2)
-			var w3 := 0.50 + 0.50 * sin(tx * 47.0 + tz * 5.0)
+			var w1 := 0.55 + 0.45 * sin(tx * 13.5 + 0.7)
+			var w2 := 0.50 + 0.50 * cos(tx * 27.0 - 1.2)
+			var w3 := 0.50 + 0.50 * sin(tx * 53.0 + tz * 5.0)
 			var h := max_h * profile * end_fade * (0.48 * w1 + 0.34 * w2 + 0.18 * w3)
 			v_row.append(Vector3(lx, h, lz))
-			# Forest-green foothills blending to dusty slate-blue mountain peaks
-			var elev_t := clampf(h / maxf(max_h * 0.75, 1.0), 0.0, 1.0)
-			var vc := Color(0.24, 0.34, 0.22).lerp(Color(0.38, 0.44, 0.48), elev_t)
+			var elev_t := clampf(h / maxf(max_h * 0.78, 1.0), 0.0, 1.0)
+			# Deep tropical mountain forest base transitioning to cool blue-slate upper ridge
+			var vc := Color(0.14, 0.24, 0.14).lerp(Color(0.24, 0.30, 0.36), elev_t)
 			c_row.append(vc)
 		grid.append(v_row)
 		col_grid.append(c_row)
@@ -726,13 +725,14 @@ func _build_mountain_arc(parent: Node3D, mat: Material, center: Vector3, length:
 			var c01: Color = col_grid[r + 1][c]
 			var c11: Color = col_grid[r + 1][c + 1]
 
+			# Outward-upward winding so normals catch sun direction naturally
 			st.set_color(c00); st.add_vertex(p00)
-			st.set_color(c01); st.add_vertex(p01)
 			st.set_color(c10); st.add_vertex(p10)
+			st.set_color(c01); st.add_vertex(p01)
 
 			st.set_color(c10); st.add_vertex(p10)
-			st.set_color(c01); st.add_vertex(p01)
 			st.set_color(c11); st.add_vertex(p11)
+			st.set_color(c01); st.add_vertex(p01)
 
 	st.generate_normals()
 	var mi := MeshInstance3D.new()

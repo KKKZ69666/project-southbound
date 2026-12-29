@@ -9,6 +9,7 @@ var player: PlayerController
 var camera_rig: ThirdPersonCamera
 var npc_manager: NPCManager
 var district_tracker: DistrictTracker
+var world_state_manager: WorldStateManager
 var hud: MobileHUD
 
 func _ready() -> void:
@@ -40,6 +41,11 @@ func _ready() -> void:
 	district_tracker.name = "DistrictTracker"
 	district_tracker.player = player
 	add_child(district_tracker)
+
+	world_state_manager = WorldStateManager.new()
+	world_state_manager.name = "WorldStateManager"
+	add_child(world_state_manager)
+	world_state_manager.bind(player, world_builder.sky_weather)
 
 	hud = MobileHUD.new()
 	hud.name = "MobileHUD"

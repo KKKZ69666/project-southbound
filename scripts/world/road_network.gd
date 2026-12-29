@@ -105,18 +105,32 @@ static func build_road_strip(parent: Node3D, p0: Vector3, p1: Vector3, width: fl
 			dash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			holder.add_child(dash)
 
-	# Raised urban sidewalks along both edges when enabled
+	# Raised urban sidewalks along both edges, gapped cleanly at cross-street intersections
 	if with_sidewalks and not is_dirt:
 		var sw_mat := MaterialLibrary.get_pbr("sidewalk", Vector3(0.32, 0.32, 0.32), Color(0.82, 0.80, 0.76), 0.86)
+		var curb_mat := MaterialLibrary.get_pbr("concrete", Vector3(0.4, 0.4, 0.4), Color(0.72, 0.72, 0.70), 0.85)
 		var yaw := atan2(fwd.x, fwd.y)
-		var sw_segs := maxi(2, segs / 3)
+		var is_ns := absf(fwd.y) > absf(fwd.x)
+		var cross_coords: Array = [-264.0, -144.0, -64.0, 0.0, 64.0, 144.0] if is_ns else [-264.0, -132.0, -64.0, 0.0, 64.0, 132.0, 264.0]
+		var sw_segs := maxi(8, int(total_len / 8.0))
 		var seg_len := total_len / float(sw_segs)
 		for side in [-1.0, 1.0]:
 			for i in range(sw_segs):
 				var t := (float(i) + 0.5) / float(sw_segs)
-				var cx := lerpf(p0.x, p1.x, t) + right.x * float(side) * (half_w + 1.55)
-				var cz := lerpf(p0.z, p1.z, t) + right.y * float(side) * (half_w + 1.55)
-				var cy := TerrainSampler.get_height(cx, cz) + 0.09
+				var mid_x := lerpf(p0.x, p1.x, t)
+				var mid_z := lerpf(p0.z, p1.z, t)
+				# Skip sidewalk piece if it overlaps a perpendicular arterial intersection
+				var axis_val := mid_z if is_ns else mid_x
+				var hits_cross := false
+				for cc in cross_coords:
+					if absf(axis_val - float(cc)) < 9.5:
+						hits_cross = true
+						break
+				if hits_cross:
+					continue
+				var cx := mid_x + right.x * float(side) * (half_w + 1.55)
+				var cz := mid_z + right.y * float(side) * (half_w + 1.55)
+				var cy := TerrainSampler.get_height(cx, cz) + 0.11
 				var sw_body := StaticBody3D.new()
 				sw_body.collision_layer = 1
 				sw_body.collision_mask = 0
@@ -124,7 +138,7 @@ static func build_road_strip(parent: Node3D, p0: Vector3, p1: Vector3, width: fl
 				sw_body.rotation.y = yaw
 				var sc := CollisionShape3D.new()
 				var sbox := BoxShape3D.new()
-				sbox.size = Vector3(2.9, 0.18, seg_len + 0.2)
+				sbox.size = Vector3(2.9, 0.20, seg_len + 0.15)
 				sc.shape = sbox
 				sw_body.add_child(sc)
 				var smi := MeshInstance3D.new()
@@ -134,9 +148,36 @@ static func build_road_strip(parent: Node3D, p0: Vector3, p1: Vector3, width: fl
 				smi.material_override = sw_mat
 				smi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				sw_body.add_child(smi)
+				# Crisp curb edge facing the road
+				var cmi := MeshInstance3D.new()
+				var cbm := BoxMesh.new()
+				cbm.size = Vector3(0.24, 0.22, seg_len + 0.15)
+				cmi.mesh = cbm
+				cmi.material_override = curb_mat
+				cmi.position = Vector3(-float(side) * 1.35, 0.01, 0.0)
+				cmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				sw_body.add_child(cmi)
 				holder.add_child(sw_body)
 
 	return holder
+
+static func add_crosswalk(parent: Node3D, pos: Vector3, rot_y_deg: float, width: float = 9.0) -> void:
+	var white := MaterialLibrary.get_flat(Color(0.90, 0.90, 0.88), 0.72)
+	var holder := Node3D.new()
+	holder.position = pos
+	holder.rotation_degrees.y = rot_y_deg
+	parent.add_child(holder)
+	var count := 6
+	for i in range(count):
+		var offset := -width * 0.40 + (float(i) / float(count - 1)) * width * 0.80
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.55, 0.025, 2.4)
+		mi.mesh = bm
+		mi.material_override = white
+		mi.position = Vector3(offset, 0.0, 0.0)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(mi)
 
 static func add_streetlamp(parent: Node3D, pos: Vector3, rot_y_deg: float = 0.0) -> void:
 	var root := Node3D.new()

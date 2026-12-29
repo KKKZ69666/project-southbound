@@ -347,3 +347,154 @@ static func build_coastal_shack(parent: Node3D, pos: Vector3, rot_y_deg: float) 
 	# Warm hanging bulb
 	_add_box(root, Vector3(0.24, 0.24, 0.24), Vector3(0.0, 3.05, 0.6), lamp, false)
 	return root
+
+# ============================================================================
+# 7. MULTI-DECK DOWNTOWN PARKING GARAGE
+# ============================================================================
+static func build_parking_garage(parent: Node3D, pos: Vector3, rot_y_deg: float) -> Node3D:
+	var root := Node3D.new()
+	root.name = "ParkingGarage"
+	root.position = pos
+	root.rotation_degrees.y = rot_y_deg
+	parent.add_child(root)
+
+	var conc := MaterialLibrary.get_pbr("concrete_worn", Vector3(0.25, 0.25, 0.25), Color(0.70, 0.70, 0.68), 0.88)
+	var trim := MaterialLibrary.get_flat(Color(0.22, 0.24, 0.27), 0.55, 0.3)
+	var p_sign := MaterialLibrary.get_flat(Color(0.14, 0.48, 0.88), 0.4, 0.1, Color(0.18, 0.56, 1.0), 0.85)
+
+	_add_box(root, Vector3(22.0, 1.6, 16.0), Vector3(0.0, -0.7, 0.0), conc, true)
+	for deck in range(4):
+		var dy := float(deck) * 3.1
+		# Floor slab + low concrete perimeter barrier walls
+		_add_box(root, Vector3(21.0, 0.35, 15.0), Vector3(0.0, dy + 0.18, 0.0), conc, true)
+		_add_box(root, Vector3(21.0, 1.05, 0.28), Vector3(0.0, dy + 0.72, 7.36), conc, true)
+		_add_box(root, Vector3(21.0, 1.05, 0.28), Vector3(0.0, dy + 0.72, -7.36), conc, true)
+		_add_box(root, Vector3(0.28, 1.05, 15.0), Vector3(-10.36, dy + 0.72, 0.0), conc, true)
+		_add_box(root, Vector3(0.28, 1.05, 15.0), Vector3(10.36, dy + 0.72, 0.0), conc, true)
+	# Corner & center structural columns + stairwell tower
+	for px in [-9.6, 0.0, 9.6]:
+		for pz in [-6.8, 6.8]:
+			_add_box(root, Vector3(0.65, 12.6, 0.65), Vector3(float(px), 6.3, float(pz)), trim, true)
+	_add_box(root, Vector3(3.6, 13.8, 3.6), Vector3(-8.4, 6.9, -5.4), conc, true)
+	# Illuminated blue "P" parking fascia sign
+	_add_box(root, Vector3(4.2, 1.3, 0.24), Vector3(0.0, 10.6, 7.62), p_sign, false)
+	return root
+
+# ============================================================================
+# 8. NEIGHBORHOOD PARK (Circular plaza, gazebo, benches & warm park lamps)
+# ============================================================================
+static func build_neighborhood_park(parent: Node3D, pos: Vector3) -> Node3D:
+	var root := Node3D.new()
+	root.name = "NeighborhoodPark"
+	root.position = pos
+	parent.add_child(root)
+
+	var plaza := MaterialLibrary.get_pbr("plaza", Vector3(0.35, 0.35, 0.35), Color(0.84, 0.80, 0.74), 0.86)
+	var wood := MaterialLibrary.get_pbr("wood", Vector3(0.4, 0.4, 0.4), Color(0.62, 0.44, 0.28), 0.84)
+	var roof := MaterialLibrary.get_pbr("roof_tile", Vector3(0.4, 0.4, 0.4), Color(0.78, 0.38, 0.24), 0.84)
+	var lamp := MaterialLibrary.get_dynamic_lamp_material()
+
+	# Paved park cross-paths & central circular plaza
+	_add_box(root, Vector3(22.0, 0.16, 2.8), Vector3(0.0, 0.08, 0.0), plaza, false)
+	_add_box(root, Vector3(2.8, 0.16, 22.0), Vector3(0.0, 0.08, 0.0), plaza, false)
+	_add_cyl(root, 6.4, 6.6, 0.20, Vector3(0.0, 0.10, 0.0), plaza, false, 16)
+	# Central timber gazebo
+	for sx in [-1.8, 1.8]:
+		for sz in [-1.8, 1.8]:
+			_add_box(root, Vector3(0.22, 2.8, 0.22), Vector3(float(sx), 1.5, float(sz)), wood, true)
+	_add_box(root, Vector3(4.8, 0.28, 4.8), Vector3(0.0, 3.0, 0.0), roof, false)
+	_add_box(root, Vector3(3.0, 0.72, 3.0), Vector3(0.0, 3.48, 0.0), roof, false)
+	_add_box(root, Vector3(0.26, 0.26, 0.26), Vector3(0.0, 2.78, 0.0), lamp, false)
+	# 4 Park benches facing center
+	for b in [
+		[Vector3(0.0, 0.42, 4.8), 0.0],
+		[Vector3(0.0, 0.42, -4.8), 180.0],
+		[Vector3(4.8, 0.42, 0.0), 90.0],
+		[Vector3(-4.8, 0.42, 0.0), -90.0],
+	]:
+		_add_box(root, Vector3(2.0, 0.12, 0.55), b[0], wood, true, b[1])
+		_add_box(root, Vector3(2.0, 0.45, 0.10), b[0] + Vector3(0.0, 0.25, 0.22).rotated(Vector3.UP, deg_to_rad(b[1])), wood, false, b[1])
+	return root
+
+# ============================================================================
+# 9. COASTAL LIGHTHOUSE LANDMARK (Tanjung Mercusuar)
+# ============================================================================
+static func build_coastal_lighthouse(parent: Node3D, pos: Vector3) -> Node3D:
+	var root := Node3D.new()
+	root.name = "CoastalLighthouse"
+	root.position = pos
+	parent.add_child(root)
+
+	var stone := MaterialLibrary.get_pbr("rock", Vector3(0.3, 0.3, 0.3), Color(0.62, 0.60, 0.56), 0.92)
+	var white := MaterialLibrary.get_flat(Color(0.94, 0.93, 0.90), 0.65)
+	var red := MaterialLibrary.get_flat(Color(0.84, 0.20, 0.16), 0.60)
+	var dark := MaterialLibrary.get_flat(Color(0.18, 0.20, 0.24), 0.45, 0.5)
+	var beacon := MaterialLibrary.get_flat(Color(1.0, 0.94, 0.68), 0.2, 0.0, Color(1.0, 0.90, 0.52), 3.2)
+
+	# Heavy stone base plinth
+	_add_cyl(root, 4.4, 5.2, 4.6, Vector3(0.0, 0.8, 0.0), stone, true, 12)
+	# Striped tapered lighthouse tower (5 alternating bands, 22m tall)
+	var bands := [
+		[3.2, 3.6, 4.2, 4.8, white],
+		[2.8, 3.2, 4.2, 9.0, red],
+		[2.45, 2.8, 4.2, 13.2, white],
+		[2.1, 2.45, 4.2, 17.4, red],
+		[1.85, 2.1, 3.2, 21.1, white],
+	]
+	for b in bands:
+		_add_cyl(root, b[0], b[1], b[2], Vector3(0.0, b[3], 0.0), b[4], true, 14)
+	# Observation deck, lantern room & glowing beacon
+	_add_cyl(root, 2.55, 2.45, 0.45, Vector3(0.0, 22.9, 0.0), dark, false, 14)
+	_add_cyl(root, 1.55, 1.55, 2.3, Vector3(0.0, 24.25, 0.0), beacon, false, 12)
+	_add_cyl(root, 0.15, 2.1, 1.8, Vector3(0.0, 26.3, 0.0), red, false, 12)
+	# Keeper's cottage attached at base
+	_add_box(root, Vector3(6.8, 3.2, 5.2), Vector3(5.6, 1.6, 0.0), white, true)
+	_add_box(root, Vector3(7.4, 0.45, 5.8), Vector3(5.6, 3.4, 0.0), red, false)
+	return root
+
+# ============================================================================
+# 10. INDUSTRIAL STORAGE SILOS & COMMERCIAL RUKO PLAZA
+# ============================================================================
+static func build_industrial_silos(parent: Node3D, pos: Vector3, rot_y_deg: float) -> Node3D:
+	var root := Node3D.new()
+	root.name = "IndustrialSilos"
+	root.position = pos
+	root.rotation_degrees.y = rot_y_deg
+	parent.add_child(root)
+
+	var conc := MaterialLibrary.get_pbr("concrete_worn", Vector3(0.25, 0.25, 0.25), Color(0.68, 0.67, 0.64), 0.90)
+	var steel := MaterialLibrary.get_pbr("metal", Vector3(0.35, 0.35, 0.35), Color(0.72, 0.74, 0.76), 0.48, 0.55)
+	var pipe := MaterialLibrary.get_flat(Color(0.84, 0.58, 0.14), 0.5, 0.35)
+
+	_add_box(root, Vector3(16.0, 1.2, 9.0), Vector3(0.0, -0.4, 0.0), conc, true)
+	for sx in [-4.6, 0.0, 4.6]:
+		_add_cyl(root, 2.1, 2.15, 11.5, Vector3(float(sx), 5.8, 0.0), steel, true, 14)
+		_add_cyl(root, 0.5, 2.15, 1.4, Vector3(float(sx), 12.2, 0.0), steel, false, 14)
+	# Overhead connecting gantry & yellow pipe manifold
+	_add_box(root, Vector3(11.0, 0.55, 1.4), Vector3(0.0, 11.4, 0.0), pipe, false)
+	return root
+
+static func build_commercial_plaza(parent: Node3D, pos: Vector3, rot_y_deg: float,
+		accent: Color) -> Node3D:
+	var root := Node3D.new()
+	root.name = "CommercialPlaza"
+	root.position = pos
+	root.rotation_degrees.y = rot_y_deg
+	parent.add_child(root)
+
+	var wall := MaterialLibrary.get_pbr("plaster", Vector3(0.3, 0.3, 0.3), Color(0.90, 0.87, 0.80), 0.86)
+	var conc := MaterialLibrary.get_pbr("concrete", Vector3(0.3, 0.3, 0.3), Color(0.76, 0.74, 0.70), 0.86)
+	var awning := MaterialLibrary.get_flat(accent, 0.58)
+	var sign_mat := MaterialLibrary.get_flat(accent, 0.35, 0.1, accent, 0.75)
+	var win_mat := MaterialLibrary.get_dynamic_window_material()
+
+	_add_box(root, Vector3(18.0, 0.35, 12.5), Vector3(0.0, 0.10, 0.8), conc, true)
+	_add_box(root, Vector3(16.5, 7.0, 9.8), Vector3(0.0, 3.6, -0.4), wall, true)
+	# Storefront ground-floor glass bays + colored cafe awning + glowing sign
+	_add_box(root, Vector3(14.0, 2.6, 0.14), Vector3(0.0, 1.6, 4.54), win_mat, false)
+	_add_box(root, Vector3(15.2, 0.26, 2.1), Vector3(0.0, 3.15, 5.45), awning, false)
+	_add_box(root, Vector3(13.8, 1.6, 0.14), Vector3(0.0, 5.2, 4.54), win_mat, false)
+	_add_box(root, Vector3(10.5, 0.85, 0.22), Vector3(0.0, 6.75, 4.65), sign_mat, false)
+	_add_box(root, Vector3(17.1, 0.6, 10.4), Vector3(0.0, 7.35, -0.4), conc, false)
+	return root
+
