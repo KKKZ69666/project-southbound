@@ -114,7 +114,8 @@ func _run_checks(main: Node) -> void:
 			test_pickup = node
 		elif node is VehicleInteractable:
 			vehicles += 1
-			test_vehicle = node
+			if node.is_enabled and test_vehicle == null:
+				test_vehicle = node
 		elif node is InspectInteractable:
 			inspects += 1
 	_assert(doors >= 2 and pickups >= 4 and vehicles >= 1 and inspects >= 3,

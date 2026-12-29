@@ -61,13 +61,14 @@ jobs:
         run: |
           "$HOME/godot/Godot_v${GODOT_VERSION}_linux.x86_64" --headless --path . --import
 
-      - name: Run headless Stage 1, Stage 2, Extended Stage 2, Stage 2.1 & Stage 2.2 suites
+      - name: Run headless Stage 1, Stage 2, Extended Stage 2, Stage 2.1, Stage 2.2 & Stage 3.1 suites
         run: |
           "$HOME/godot/Godot_v${GODOT_VERSION}_linux.x86_64" --headless --path . res://tools/test_stage1.tscn
           "$HOME/godot/Godot_v${GODOT_VERSION}_linux.x86_64" --headless --path . res://tools/test_stage2.tscn
           "$HOME/godot/Godot_v${GODOT_VERSION}_linux.x86_64" --headless --path . res://tools/test_extended_stage2.tscn
           "$HOME/godot/Godot_v${GODOT_VERSION}_linux.x86_64" --headless --path . res://tools/test_stage2_1_expansion.tscn
           "$HOME/godot/Godot_v${GODOT_VERSION}_linux.x86_64" --headless --path . res://tools/test_stage2_2_graphics.tscn
+          "$HOME/godot/Godot_v${GODOT_VERSION}_linux.x86_64" --headless --path . res://tools/test_stage3_1_vehicles.tscn
 
       - name: Export Android debug APK
         run: |
