@@ -16,12 +16,15 @@ const PROP_SHADE_A := "res://assets/props/shade_tree_a.glb"
 const PROP_SHADE_B := "res://assets/props/shade_tree_b.glb"
 const PROP_SEDAN := "res://assets/props/surya87_sedan.glb"
 
+var sky_weather: SkyWeatherController
+var ocean_water: OceanWater
+var world_streamer: WorldStreamer
 var world_env: WorldEnvironment
 var sun_light: DirectionalLight3D
 
 func build_world() -> void:
 	_setup_sky_and_lighting()
-	_build_ground_and_perimeter_terrain()
+	_setup_ocean_and_streaming()
 	_build_road_network()
 	_build_central_monument()
 	_build_kampung_melati_nw()
@@ -31,73 +34,35 @@ func build_world() -> void:
 	_build_street_furniture_and_trees()
 	_build_distant_landmarks()
 	_build_pickups()
-	GameSettings.graphics_preset_changed.connect(_apply_graphics_preset)
-	_apply_graphics_preset(GameSettings.graphics_preset)
+
+func bind_player(p: Node3D) -> void:
+	if world_streamer:
+		world_streamer.player = p
+		world_streamer.force_update_for_position(p.global_position)
+	if sky_weather:
+		sky_weather.follow_target = p
 
 # ============================================================================
-# LIGHTING, SKY & COLOR GRADING (Rich, warm, non-washed-out)
+# LIGHTING, SKY, DAY/NIGHT & WEATHER (Stage 2 SkyWeatherController)
 # ============================================================================
 func _setup_sky_and_lighting() -> void:
-	world_env = WorldEnvironment.new()
-	world_env.name = "WorldEnvironment"
-	var env := Environment.new()
+	sky_weather = SkyWeatherController.new()
+	sky_weather.name = "SkyWeatherController"
+	add_child(sky_weather)
+	world_env = sky_weather.world_env
+	sun_light = sky_weather.sun_light
 
-	var sky := Sky.new()
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.14, 0.36, 0.68)
-	sky_mat.sky_horizon_color = Color(0.84, 0.66, 0.48)
-	sky_mat.sky_curve = 0.14
-	sky_mat.ground_bottom_color = Color(0.18, 0.20, 0.17)
-	sky_mat.ground_horizon_color = Color(0.62, 0.52, 0.42)
-	sky_mat.sun_angle_max = 22.0
-	sky_mat.sun_curve = 0.06
-	sky.sky_material = sky_mat
+func _setup_ocean_and_streaming() -> void:
+	ocean_water = OceanWater.new()
+	ocean_water.name = "OceanWater"
+	add_child(ocean_water)
+	if sky_weather:
+		sky_weather.ocean_water = ocean_water
+		ocean_water.set_quality(GameSettings.graphics_preset)
 
-	env.background_mode = Environment.BG_SKY
-	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.42
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 0.92
-	env.adjustment_enabled = true
-	env.adjustment_brightness = 0.98
-	env.adjustment_contrast = 1.08
-	env.adjustment_saturation = 1.07
-	env.fog_enabled = true
-	env.fog_light_color = Color(0.76, 0.66, 0.56)
-	env.fog_density = 0.0014
-	env.fog_sky_affect = 0.25
-	world_env.environment = env
-	add_child(world_env)
-
-	sun_light = DirectionalLight3D.new()
-	sun_light.name = "SunLight"
-	sun_light.light_color = Color(1.0, 0.88, 0.72)
-	sun_light.light_energy = 1.25
-	sun_light.shadow_enabled = true
-	sun_light.shadow_bias = 0.025
-	sun_light.shadow_normal_bias = 1.2
-	sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun_light.directional_shadow_max_distance = 95.0
-	sun_light.rotation_degrees = Vector3(-30.0, -38.0, 0.0)
-	add_child(sun_light)
-
-func _apply_graphics_preset(preset: String) -> void:
-	if not sun_light or not world_env:
-		return
-	match preset:
-		"low":
-			sun_light.directional_shadow_max_distance = 45.0
-			sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-			world_env.environment.fog_density = 0.0022
-		"medium":
-			sun_light.directional_shadow_max_distance = 85.0
-			sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-			world_env.environment.fog_density = 0.0014
-		"high":
-			sun_light.directional_shadow_max_distance = 135.0
-			sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-			world_env.environment.fog_density = 0.0012
+	world_streamer = WorldStreamer.new()
+	world_streamer.name = "WorldStreamer"
+	add_child(world_streamer)
 
 # ============================================================================
 # GEOMETRY & PROP HELPERS
@@ -185,34 +150,7 @@ func _spawn_prop_glb(parent: Node3D, path: String, pos: Vector3, rot_y_deg: floa
 	return holder
 
 # ============================================================================
-# TERRAIN & PERIMETER HILLS
-# ============================================================================
-func _build_ground_and_perimeter_terrain() -> void:
-	var terrain_root := Node3D.new()
-	terrain_root.name = "Terrain"
-	add_child(terrain_root)
-
-	var grass_mat := MaterialLibrary.get_pbr("grass", Vector3(0.08, 0.08, 0.08), Color(0.76, 0.82, 0.70), 0.94)
-	_add_box(terrain_root, Vector3(280.0, 2.0, 280.0), Vector3(0.0, -1.0, 0.0), grass_mat, true)
-
-	# Smooth perimeter embankments & rolling green/earth hills
-	var dirt_mat := MaterialLibrary.get_pbr("dirt", Vector3(0.06, 0.06, 0.06), Color(0.74, 0.70, 0.62), 0.95)
-	var rock_mat := MaterialLibrary.get_pbr("rock", Vector3(0.05, 0.05, 0.05), Color(0.68, 0.66, 0.62), 0.92)
-	var hill_specs := [
-		[Vector3(-130, 4.0, -90), 38.0, 18.0, 14.0, grass_mat],
-		[Vector3(-126, 3.0, 35), 32.0, 14.0, 11.0, grass_mat],
-		[Vector3(130, 3.5, -60), 36.0, 16.0, 13.0, grass_mat],
-		[Vector3(126, 4.5, 85), 40.0, 20.0, 15.0, dirt_mat],
-		[Vector3(-45, 4.0, -130), 44.0, 22.0, 14.0, grass_mat],
-		[Vector3(55, 5.0, -134), 48.0, 24.0, 16.0, rock_mat],
-		[Vector3(-60, 4.0, 130), 42.0, 18.0, 13.0, grass_mat],
-		[Vector3(48, 3.5, 132), 38.0, 16.0, 12.0, dirt_mat],
-	]
-	for h in hill_specs:
-		_add_cyl(terrain_root, h[2], h[1], h[3], h[0], h[4], true, 14)
-
-# ============================================================================
-# CONNECTED ROAD NETWORK, CURBS, SIDEWALKS & MARKINGS
+# CONNECTED ROAD NETWORK, CURBS, SIDEWALKS & MARKINGS (Stage 1 Simpang 87 Core)
 # ============================================================================
 func _build_road_network() -> void:
 	var roads := Node3D.new()
@@ -710,14 +648,14 @@ func _build_street_furniture_and_trees() -> void:
 		var sc := 0.90 + float(i % 3) * 0.14
 		_spawn_prop_glb(props, s_path, shade_spots[i], float(i) * 71.0, Vector3(sc, sc, sc), 0.34, 3.2)
 
-func _add_streetlight(parent: Node3D, pos: Vector3, rot_y_deg: float, pole_mat: Material, glow_mat: Material) -> void:
+func _add_streetlight(parent: Node3D, pos: Vector3, rot_y_deg: float, pole_mat: Material, _glow_mat: Material) -> void:
 	var n := Node3D.new()
 	n.position = pos
 	n.rotation_degrees.y = rot_y_deg
 	parent.add_child(n)
 	_add_cyl(n, 0.07, 0.11, 5.8, Vector3(0.0, 2.9, 0.0), pole_mat, true, 6)
 	_add_box(n, Vector3(0.10, 0.10, 1.35), Vector3(0.0, 5.75, 0.62), pole_mat, false)
-	_add_box(n, Vector3(0.32, 0.12, 0.55), Vector3(0.0, 5.66, 1.15), glow_mat, false)
+	_add_box(n, Vector3(0.32, 0.12, 0.55), Vector3(0.0, 5.66, 1.15), MaterialLibrary.get_dynamic_lamp_material(), false)
 
 func _add_electric_pole(parent: Node3D, pos: Vector3, pole_mat: Material) -> void:
 	var n := Node3D.new()
@@ -728,25 +666,83 @@ func _add_electric_pole(parent: Node3D, pos: Vector3, pole_mat: Material) -> voi
 	_add_box(n, Vector3(1.2, 0.10, 0.10), Vector3(0.0, 6.5, 0.0), pole_mat, false)
 
 # ============================================================================
-# DISTANT LANDMARKS — GUNUNG SELATAN VOLCANO & EASTERN SKYLINE
+# DISTANT LANDMARKS — SCULPTED NORTHERN & WESTERN MOUNTAIN RANGE SILHOUETTE
 # ============================================================================
 func _build_distant_landmarks() -> void:
 	var dist := Node3D.new()
 	dist.name = "DistantLandmarks"
 	add_child(dist)
 
-	var mtn_mat := MaterialLibrary.get_pbr("rock", Vector3(0.02, 0.02, 0.02), Color(0.50, 0.54, 0.58), 0.95)
-	_add_cyl(dist, 12.0, 95.0, 98.0, Vector3(-25.0, 46.0, 225.0), mtn_mat, false, 14)
-	_add_cyl(dist, 8.0, 68.0, 66.0, Vector3(72.0, 30.0, 210.0), mtn_mat, false, 12)
+	var ridge_mat := StandardMaterial3D.new()
+	ridge_mat.vertex_color_use_as_albedo = true
+	ridge_mat.roughness = 0.95
+	ridge_mat.metallic = 0.0
+	ridge_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 
-	var sky_mat := MaterialLibrary.get_pbr("facade_tower", Vector3(0.08, 0.08, 0.08), Color(0.66, 0.70, 0.76), 0.6)
-	for b in [
-		[Vector3(175, 28, -95), Vector3(18, 56, 18)],
-		[Vector3(188, 38, -55), Vector3(20, 76, 20)],
-		[Vector3(180, 24, -15), Vector3(16, 48, 16)],
-		[Vector3(195, 34, 30), Vector3(22, 68, 22)],
-	]:
-		_add_box(dist, b[1], b[0], sky_mat, false)
+	# Build a continuous sculpted mountain range arc wrapping North & West behind the 600m world
+	_build_mountain_arc(dist, ridge_mat, Vector3(0.0, -4.0, -395.0), 960.0, 145.0, 96.0, 0.0)
+	_build_mountain_arc(dist, ridge_mat, Vector3(-415.0, -4.0, -40.0), 720.0, 130.0, 74.0, 90.0)
+
+func _build_mountain_arc(parent: Node3D, mat: Material, center: Vector3, length: float,
+		depth: float, max_h: float, rot_y_deg: float) -> void:
+	var cols := 44
+	var rows := 10
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var grid: Array = []
+	var col_grid: Array = []
+	for r in range(rows + 1):
+		var v_row: Array[Vector3] = []
+		var c_row: Array[Color] = []
+		var tz := float(r) / float(rows) # 0..1 across ridge depth
+		var profile := sin(tz * PI) # 0 at front/back base, 1 at crest
+		for c in range(cols + 1):
+			var tx := float(c) / float(cols) # 0..1 along range
+			var lx := (tx - 0.5) * length
+			var lz := (tz - 0.5) * depth
+			var end_fade := sin(tx * PI)
+			# Multi-octave ridge silhouette (natural jagged peaks, no cones)
+			var w1 := 0.55 + 0.45 * sin(tx * 11.5 + 0.7)
+			var w2 := 0.50 + 0.50 * cos(tx * 23.0 - 1.2)
+			var w3 := 0.50 + 0.50 * sin(tx * 47.0 + tz * 5.0)
+			var h := max_h * profile * end_fade * (0.48 * w1 + 0.34 * w2 + 0.18 * w3)
+			v_row.append(Vector3(lx, h, lz))
+			# Forest-green foothills blending to dusty slate-blue mountain peaks
+			var elev_t := clampf(h / maxf(max_h * 0.75, 1.0), 0.0, 1.0)
+			var vc := Color(0.24, 0.34, 0.22).lerp(Color(0.38, 0.44, 0.48), elev_t)
+			c_row.append(vc)
+		grid.append(v_row)
+		col_grid.append(c_row)
+
+	for r in range(rows):
+		for c in range(cols):
+			var p00: Vector3 = grid[r][c]
+			var p10: Vector3 = grid[r][c + 1]
+			var p01: Vector3 = grid[r + 1][c]
+			var p11: Vector3 = grid[r + 1][c + 1]
+			var c00: Color = col_grid[r][c]
+			var c10: Color = col_grid[r][c + 1]
+			var c01: Color = col_grid[r + 1][c]
+			var c11: Color = col_grid[r + 1][c + 1]
+
+			st.set_color(c00); st.add_vertex(p00)
+			st.set_color(c01); st.add_vertex(p01)
+			st.set_color(c10); st.add_vertex(p10)
+
+			st.set_color(c10); st.add_vertex(p10)
+			st.set_color(c01); st.add_vertex(p01)
+			st.set_color(c11); st.add_vertex(p11)
+
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.name = "MountainRange"
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	mi.position = center
+	mi.rotation_degrees.y = rot_y_deg
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
 
 # ============================================================================
 # WORLD PICKUPS

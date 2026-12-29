@@ -8,7 +8,7 @@ config_version=5
 
 config/name="MILESTONE 87"
 config/description="Original open-world action-adventure set in the fictional town of Simpang 87. Protagonist: RyuDX."
-config/version="0.1.0-stage1"
+config/version="0.2.0-stage2"
 run/main_scene="res://scenes/main/main.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://icon.svg"

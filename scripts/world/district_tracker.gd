@@ -21,12 +21,4 @@ func _process(delta: float) -> void:
 		GameEvents.district_changed.emit(d)
 
 func _classify_district(p: Vector3) -> String:
-	if Vector2(p.x, p.z).length() < 15.0:
-		return "Bundaran Simpang 87"
-	if p.x < 0.0 and p.z < 0.0:
-		return "Kampung Melati"
-	if p.x < 0.0 and p.z >= 0.0:
-		return "Pasar & Ruko Selatan"
-	if p.x >= 0.0 and p.z >= 0.0:
-		return "Bengkel Jaya & Selatan"
-	return "Taman Kota & Kantor Timur"
+	return TerrainSampler.get_district_name(p.x, p.z)

@@ -26,23 +26,29 @@ func _draw() -> void:
 	if player and player.has_node("ModelPivot"):
 		p_yaw = (player.get_node("ModelPivot") as Node3D).rotation.y
 
-	# Draw road grid lines clamped inside radar circle
+	# Southern coastal ocean tint on radar
+	var coast_sy: float = center.y + (176.0 - p_pos.z) * map_scale
+	if coast_sy < center.y + radius:
+		var ocean_top := maxf(center.y - radius, coast_sy)
+		draw_rect(Rect2(center.x - radius, ocean_top, radius * 2.0, (center.y + radius) - ocean_top), Color(0.08, 0.28, 0.44, 0.55))
+
+	# Draw road grid lines clamped inside radar circle (Stage 1 + Stage 2 arterials)
 	var road_col := Color(0.38, 0.40, 0.44, 0.9)
-	for road_x in [-64.0, 0.0, 64.0]:
+	for road_x in [-132.0, -64.0, 0.0, 64.0, 132.0]:
 		var sx: float = center.x + (float(road_x) - p_pos.x) * map_scale
 		if absf(sx - center.x) < radius - 4.0:
 			var dy := sqrt(maxf(0.0, radius * radius - (sx - center.x) * (sx - center.x)))
-			draw_line(Vector2(sx, center.y - dy + 3.0), Vector2(sx, center.y + dy - 3.0), road_col, 5.0 if road_x == 0.0 else 3.0)
-	for road_z in [-64.0, 0.0, 64.0]:
+			draw_line(Vector2(sx, center.y - dy + 3.0), Vector2(sx, center.y + dy - 3.0), road_col, 4.5 if road_x == 0.0 else 2.8)
+	for road_z in [-144.0, -64.0, 0.0, 64.0, 144.0]:
 		var sy: float = center.y + (float(road_z) - p_pos.z) * map_scale
 		if absf(sy - center.y) < radius - 4.0:
 			var dx := sqrt(maxf(0.0, radius * radius - (sy - center.y) * (sy - center.y)))
-			draw_line(Vector2(center.x - dx + 3.0, sy), Vector2(center.x + dx - 3.0, sy), road_col, 5.0 if road_z == 0.0 else 3.0)
+			draw_line(Vector2(center.x - dx + 3.0, sy), Vector2(center.x + dx - 3.0, sy), road_col, 4.5 if road_z == 0.0 else 2.8)
 
 	# Central Bundaran Simpang 87 landmark dot
 	var bund := center + Vector2(-p_pos.x, -p_pos.z) * map_scale
 	if bund.distance_to(center) < radius - 6.0:
-		draw_circle(bund, 7.0, Color(0.95, 0.76, 0.26, 0.9))
+		draw_circle(bund, 6.5, Color(0.95, 0.76, 0.26, 0.9))
 
 	# NPC blips
 	for n in get_tree().get_nodes_in_group("npcs"):

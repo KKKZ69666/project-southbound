@@ -54,12 +54,15 @@ func apply_graphics_preset(preset: String) -> void:
 		match graphics_preset:
 			"low":
 				vp.msaa_3d = Viewport.MSAA_DISABLED
-				vp.scaling_3d_scale = 0.75
+				vp.scaling_3d_scale = 0.72
 			"medium":
 				vp.msaa_3d = Viewport.MSAA_2X
-				vp.scaling_3d_scale = 0.90
+				vp.scaling_3d_scale = 0.88
 			"high":
 				vp.msaa_3d = Viewport.MSAA_4X
 				vp.scaling_3d_scale = 1.0
+			"ultra":
+				vp.msaa_3d = Viewport.MSAA_4X
+				vp.scaling_3d_scale = 1.15
 	graphics_preset_changed.emit(graphics_preset)
 	save_settings()

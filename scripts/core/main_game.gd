@@ -23,6 +23,7 @@ func _ready() -> void:
 	# Spawn RyuDX on the southern sidewalk facing Bundaran Simpang 87 & Tugu Milestone 87
 	player.global_position = Vector3(2.8, 0.25, 11.0)
 	player.model_pivot.rotation.y = PI
+	world_builder.bind_player(player)
 
 	camera_rig = ThirdPersonCamera.new()
 	camera_rig.name = "ThirdPersonCamera"
@@ -44,3 +45,5 @@ func _ready() -> void:
 	hud.name = "MobileHUD"
 	add_child(hud)
 	hud.bind_world(player, camera_rig)
+	if world_builder.sky_weather:
+		hud.bind_environment(world_builder.sky_weather)

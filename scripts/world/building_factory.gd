@@ -1,0 +1,349 @@
+class_name BuildingFactory
+extends RefCounted
+## Modular architectural building library for MILESTONE 87 (Stage 2).
+## Builds detailed, non-boxy structures with foundations, eaves, framed/glowing night windows,
+## storefronts, balconies, canopies, roofs, smokestacks, fences, and solid collision.
+
+static func _add_box(parent: Node3D, size: Vector3, pos: Vector3, mat: Material,
+		with_collision: bool = true, rot_y_deg: float = 0.0) -> Node3D:
+	var root: Node3D
+	if with_collision:
+		var body := StaticBody3D.new()
+		body.collision_layer = 1
+		body.collision_mask = 0
+		var col := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = size
+		col.shape = shape
+		body.add_child(col)
+		root = body
+	else:
+		root = Node3D.new()
+	root.position = pos
+	root.rotation_degrees.y = rot_y_deg
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	root.add_child(mi)
+	parent.add_child(root)
+	return root
+
+static func _add_cyl(parent: Node3D, top_r: float, bot_r: float, height: float, pos: Vector3,
+		mat: Material, with_collision: bool = false, segs: int = 10) -> Node3D:
+	var root: Node3D
+	if with_collision:
+		var body := StaticBody3D.new()
+		body.collision_layer = 1
+		body.collision_mask = 0
+		var col := CollisionShape3D.new()
+		var shape := CylinderShape3D.new()
+		shape.radius = maxf(top_r, bot_r)
+		shape.height = height
+		col.shape = shape
+		body.add_child(col)
+		root = body
+	else:
+		root = Node3D.new()
+	root.position = pos
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = top_r
+	cm.bottom_radius = bot_r
+	cm.height = height
+	cm.radial_segments = segs
+	mi.mesh = cm
+	mi.material_override = mat
+	root.add_child(mi)
+	parent.add_child(root)
+	return root
+
+# ============================================================================
+# 1. DOWNTOWN MEDIUM/HIGH-RISE OFFICE TOWER (Skyline landmark)
+# ============================================================================
+static func build_downtown_tower(parent: Node3D, pos: Vector3, width: float, depth: float,
+		floors: int, rot_y_deg: float, tint: Color, sign_col: Color) -> Node3D:
+	var root := Node3D.new()
+	root.name = "DowntownTower"
+	root.position = pos
+	root.rotation_degrees.y = rot_y_deg
+	parent.add_child(root)
+
+	var total_h := float(floors) * 3.5 + 1.5
+	var concrete_mat := MaterialLibrary.get_pbr("concrete", Vector3(0.22, 0.22, 0.22), tint, 0.80)
+	var podium_mat := MaterialLibrary.get_pbr("plaster", Vector3(0.26, 0.26, 0.26), tint.darkened(0.18), 0.82)
+	var trim_mat := MaterialLibrary.get_flat(Color(0.24, 0.27, 0.31), 0.55, 0.25)
+	var win_mat := MaterialLibrary.get_dynamic_window_material()
+	var sign_mat := MaterialLibrary.get_flat(sign_col, 0.4, 0.1, sign_col, 0.65)
+
+	# Foundation skirt (prevents floating on gentle slopes)
+	_add_box(root, Vector3(width + 1.2, 2.4, depth + 1.2), Vector3(0.0, -0.8, 0.0), podium_mat, true)
+	# Ground lobby podium
+	_add_box(root, Vector3(width + 0.8, 4.2, depth + 0.8), Vector3(0.0, 2.1, 0.0), podium_mat, true)
+	# Entrance canopy & glass doors
+	_add_box(root, Vector3(width * 0.42, 0.28, 2.2), Vector3(0.0, 3.6, depth * 0.5 + 1.1), trim_mat, false)
+	_add_box(root, Vector3(width * 0.36, 3.1, 0.15), Vector3(0.0, 1.55, depth * 0.5 + 0.42), win_mat, false)
+
+	# Main tower shaft
+	var shaft_h := total_h - 4.2
+	_add_box(root, Vector3(width, shaft_h, depth), Vector3(0.0, 4.2 + shaft_h * 0.5, 0.0), concrete_mat, true)
+
+	# Horizontal floor bands & glowing night window strips on front/back/sides
+	for f in range(1, floors):
+		var fy := 4.2 + float(f - 1) * 3.5 + 1.8
+		_add_box(root, Vector3(width + 0.26, 0.30, depth + 0.26), Vector3(0.0, fy - 1.35, 0.0), trim_mat, false)
+		# Front & back recessed window bands
+		_add_box(root, Vector3(width * 0.86, 1.55, 0.10), Vector3(0.0, fy, depth * 0.5 + 0.03), win_mat, false)
+		_add_box(root, Vector3(width * 0.86, 1.55, 0.10), Vector3(0.0, fy, -depth * 0.5 - 0.03), win_mat, false)
+		# Side window bands
+		_add_box(root, Vector3(0.10, 1.55, depth * 0.80), Vector3(width * 0.5 + 0.03, fy, 0.0), win_mat, false)
+		_add_box(root, Vector3(0.10, 1.55, depth * 0.80), Vector3(-width * 0.5 - 0.03, fy, 0.0), win_mat, false)
+
+	# Vertical corner pilasters for architectural depth
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			_add_box(root, Vector3(0.55, shaft_h + 0.4, 0.55), Vector3(float(sx) * (width * 0.5), 4.2 + shaft_h * 0.5, float(sz) * (depth * 0.5)), trim_mat, false)
+
+	# Rooftop parapet, penthouse mechanical box, AC units & spire
+	_add_box(root, Vector3(width + 0.5, 0.9, depth + 0.5), Vector3(0.0, total_h + 0.35, 0.0), trim_mat, false)
+	_add_box(root, Vector3(width * 0.44, 2.4, depth * 0.44), Vector3(-width * 0.12, total_h + 1.5, 0.0), podium_mat, false)
+	_add_cyl(root, 0.05, 0.12, 4.8, Vector3(width * 0.22, total_h + 2.8, 0.0), trim_mat, false, 6)
+	# Illuminated corporate roof fascia sign
+	_add_box(root, Vector3(width * 0.55, 1.05, 0.24), Vector3(0.0, total_h - 0.3, depth * 0.5 + 0.26), sign_mat, false)
+	return root
+
+# ============================================================================
+# 2. URBAN APARTMENT BLOCK (Balconies, railings, water tanks)
+# ============================================================================
+static func build_apartment_block(parent: Node3D, pos: Vector3, width: float, depth: float,
+		floors: int, rot_y_deg: float, wall_tint: Color) -> Node3D:
+	var root := Node3D.new()
+	root.name = "ApartmentBlock"
+	root.position = pos
+	root.rotation_degrees.y = rot_y_deg
+	parent.add_child(root)
+
+	var total_h := float(floors) * 3.1
+	var wall_mat := MaterialLibrary.get_pbr("plaster", Vector3(0.3, 0.3, 0.3), wall_tint, 0.88)
+	var base_mat := MaterialLibrary.get_pbr("brick", Vector3(0.35, 0.35, 0.35), Color(0.76, 0.62, 0.54), 0.90)
+	var trim_mat := MaterialLibrary.get_pbr("concrete", Vector3(0.3, 0.3, 0.3), Color(0.76, 0.74, 0.70), 0.85)
+	var rail_mat := MaterialLibrary.get_flat(Color(0.22, 0.24, 0.26), 0.5, 0.45)
+	var win_mat := MaterialLibrary.get_dynamic_window_material()
+
+	_add_box(root, Vector3(width + 0.6, 2.2, depth + 0.6), Vector3(0.0, -0.9, 0.0), base_mat, true)
+	_add_box(root, Vector3(width, total_h, depth), Vector3(0.0, total_h * 0.5, 0.0), wall_mat, true)
+	_add_box(root, Vector3(width + 0.2, 2.8, depth + 0.2), Vector3(0.0, 1.4, 0.0), base_mat, false)
+
+	var cols := maxi(2, int(width / 4.2))
+	for f in range(1, floors):
+		var fy := float(f) * 3.1 + 0.1
+		for c in range(cols):
+			var fx := -width * 0.35 + (float(c) / float(maxi(1, cols - 1))) * width * 0.70
+			# Balcony slab + metal railing
+			_add_box(root, Vector3(2.8, 0.18, 1.15), Vector3(fx, fy - 0.1, depth * 0.5 + 0.55), trim_mat, false)
+			_add_box(root, Vector3(2.8, 0.82, 0.08), Vector3(fx, fy + 0.36, depth * 0.5 + 1.08), rail_mat, false)
+			_add_box(root, Vector3(1.6, 1.5, 0.12), Vector3(fx, fy + 1.25, depth * 0.5 + 0.04), win_mat, false)
+			_add_box(root, Vector3(1.4, 1.3, 0.12), Vector3(fx, fy + 1.25, -depth * 0.5 - 0.04), win_mat, false)
+
+	# Roof parapet + rooftop water tanks (Indonesian apartment detail)
+	_add_box(root, Vector3(width + 0.45, 0.7, depth + 0.45), Vector3(0.0, total_h + 0.35, 0.0), trim_mat, false)
+	var tank_mat := MaterialLibrary.get_flat(Color(0.84, 0.44, 0.16), 0.48)
+	_add_cyl(root, 0.55, 0.58, 1.35, Vector3(-width * 0.24, total_h + 1.0, -depth * 0.18), tank_mat, false, 8)
+	_add_cyl(root, 0.55, 0.58, 1.35, Vector3(-width * 0.08, total_h + 1.0, -depth * 0.18), tank_mat, false, 8)
+	return root
+
+# ============================================================================
+# 3. SUBURBAN RESIDENTIAL HOUSE (3 roof/style variants + garage + fence + mailbox)
+# ============================================================================
+static func build_suburban_house(parent: Node3D, pos: Vector3, rot_y_deg: float,
+		wall_tint: Color, style: int = 0) -> Node3D:
+	var root := Node3D.new()
+	root.name = "SuburbanHouse_%d" % style
+	root.position = pos
+	root.rotation_degrees.y = rot_y_deg
+	parent.add_child(root)
+
+	var w := 10.0 + float(style % 3) * 1.6
+	var d := 8.6 + float((style + 1) % 2) * 1.2
+	var h := 3.6 if style != 2 else 6.2
+	var wall_mat := MaterialLibrary.get_pbr("plaster", Vector3(0.32, 0.32, 0.32), wall_tint, 0.88)
+	var roof_mat := MaterialLibrary.get_pbr("roof_tile", Vector3(0.45, 0.45, 0.45), Color(0.86, 0.46, 0.28) if style != 1 else Color(0.42, 0.46, 0.50), 0.84)
+	var wood_mat := MaterialLibrary.get_pbr("wood", Vector3(0.4, 0.4, 0.4), Color(0.68, 0.48, 0.32), 0.82)
+	var concrete_mat := MaterialLibrary.get_pbr("concrete", Vector3(0.3, 0.3, 0.3), Color(0.76, 0.74, 0.70), 0.86)
+	var win_mat := MaterialLibrary.get_dynamic_window_material()
+
+	# Deep foundation plinth so house sits solidly on rolling residential hills
+	_add_box(root, Vector3(w + 0.8, 2.8, d + 0.8), Vector3(0.0, -1.2, 0.0), concrete_mat, true)
+	# Main house volume
+	_add_box(root, Vector3(w, h, d), Vector3(0.0, h * 0.5, 0.0), wall_mat, true)
+
+	# Stepped pitched roof with generous tropical eaves
+	_add_box(root, Vector3(w + 1.4, 0.35, d + 1.4), Vector3(0.0, h + 0.15, 0.0), roof_mat, false)
+	_add_box(root, Vector3(w * 0.76, 0.95, d * 0.76), Vector3(0.0, h + 0.75, 0.0), roof_mat, false)
+	_add_box(root, Vector3(w * 0.44, 0.85, d * 0.44), Vector3(0.0, h + 1.55, 0.0), roof_mat, false)
+
+	# Front porch awning, columns, front door & framed windows
+	_add_box(root, Vector3(3.8, 0.22, 1.8), Vector3(-1.2, 2.75, d * 0.5 + 0.85), roof_mat, false)
+	_add_box(root, Vector3(0.24, 2.6, 0.24), Vector3(-2.8, 1.3, d * 0.5 + 1.55), concrete_mat, true)
+	_add_box(root, Vector3(0.24, 2.6, 0.24), Vector3(0.4, 1.3, d * 0.5 + 1.55), concrete_mat, true)
+	_add_box(root, Vector3(1.15, 2.2, 0.14), Vector3(-1.2, 1.15, d * 0.5 + 0.04), wood_mat, false)
+	_add_box(root, Vector3(1.8, 1.25, 0.12), Vector3(2.2, 1.75, d * 0.5 + 0.04), win_mat, false)
+	if h > 5.0:
+		_add_box(root, Vector3(2.2, 1.3, 0.12), Vector3(-1.8, 4.7, d * 0.5 + 0.04), win_mat, false)
+		_add_box(root, Vector3(2.2, 1.3, 0.12), Vector3(2.0, 4.7, d * 0.5 + 0.04), win_mat, false)
+
+	# Attached side carport/garage + driveway slab
+	var gx := w * 0.5 + 1.85
+	_add_box(root, Vector3(3.7, 2.9, 5.4), Vector3(gx, 1.45, -0.4), wall_mat, true)
+	_add_box(root, Vector3(4.1, 0.28, 5.8), Vector3(gx, 2.98, -0.4), roof_mat, false)
+	var shutter := MaterialLibrary.get_pbr("metal", Vector3(0.5, 0.5, 0.5), Color(0.68, 0.70, 0.72), 0.65, 0.4)
+	_add_box(root, Vector3(2.8, 2.3, 0.12), Vector3(gx, 1.15, 2.32), shutter, false)
+	_add_box(root, Vector3(3.8, 0.14, 4.8), Vector3(gx, 0.06, d * 0.5 + 2.2), concrete_mat, false)
+
+	# Low garden fence + gate posts + mailbox
+	var fence_z := d * 0.5 + 3.6
+	_add_box(root, Vector3(w * 0.52, 0.95, 0.22), Vector3(-w * 0.26, 0.48, fence_z), concrete_mat, true)
+	_add_box(root, Vector3(0.32, 1.35, 0.32), Vector3(0.2, 0.68, fence_z), concrete_mat, true)
+	# Mailbox by driveway
+	var mb_mat := MaterialLibrary.get_flat(Color(0.82, 0.24, 0.20), 0.5, 0.3)
+	_add_box(root, Vector3(0.10, 1.0, 0.10), Vector3(gx - 2.1, 0.5, fence_z + 0.2), wood_mat, false)
+	_add_box(root, Vector3(0.28, 0.22, 0.42), Vector3(gx - 2.1, 1.05, fence_z + 0.2), mb_mat, false)
+	return root
+
+# ============================================================================
+# 4. INDUSTRIAL WAREHOUSE & FACTORY (Corrugated steel, loading dock, smokestacks)
+# ============================================================================
+static func build_warehouse(parent: Node3D, pos: Vector3, width: float, depth: float,
+		rot_y_deg: float, is_factory: bool = false) -> Node3D:
+	var root := Node3D.new()
+	root.name = "IndustrialFactory" if is_factory else "IndustrialWarehouse"
+	root.position = pos
+	root.rotation_degrees.y = rot_y_deg
+	parent.add_child(root)
+
+	var h := 7.6 if is_factory else 6.4
+	var wall_mat := MaterialLibrary.get_pbr("concrete_worn", Vector3(0.22, 0.22, 0.22), Color(0.68, 0.67, 0.64), 0.90)
+	var zinc_mat := MaterialLibrary.get_pbr("roof_zinc", Vector3(0.28, 0.28, 0.28), Color(0.56, 0.60, 0.64), 0.58, 0.42)
+	var door_mat := MaterialLibrary.get_pbr("metal", Vector3(0.4, 0.4, 0.4), Color(0.34, 0.42, 0.48), 0.62, 0.48)
+	var stripe_mat := MaterialLibrary.get_flat(Color(0.92, 0.68, 0.12), 0.55)
+	var win_mat := MaterialLibrary.get_dynamic_window_material()
+
+	# Foundation & concrete freight loading apron
+	_add_box(root, Vector3(width + 1.0, 2.2, depth + 1.0), Vector3(0.0, -0.9, 0.0), wall_mat, true)
+	_add_box(root, Vector3(width, h, depth), Vector3(0.0, h * 0.5, 0.0), wall_mat, true)
+	# Upper corrugated metal cladding band
+	_add_box(root, Vector3(width + 0.18, h * 0.42, depth + 0.18), Vector3(0.0, h * 0.78, 0.0), zinc_mat, false)
+
+	# Pitched or sawtooth roof
+	if is_factory:
+		for i in range(-1, 2):
+			_add_box(root, Vector3(width + 0.6, 1.5, depth * 0.30), Vector3(0.0, h + 0.65, float(i) * depth * 0.31), zinc_mat, false)
+		# Twin industrial smokestacks
+		var stack_mat := MaterialLibrary.get_pbr("metal", Vector3(0.3, 0.3, 0.3), Color(0.42, 0.40, 0.38), 0.72, 0.4)
+		_add_cyl(root, 0.55, 0.82, 11.5, Vector3(width * 0.34, h + 4.8, -depth * 0.28), stack_mat, false, 10)
+		_add_cyl(root, 0.50, 0.74, 9.2, Vector3(width * 0.18, h + 3.8, -depth * 0.28), stack_mat, false, 10)
+	else:
+		_add_box(root, Vector3(width + 1.0, 0.45, depth + 1.0), Vector3(0.0, h + 0.22, 0.0), zinc_mat, false)
+		_add_box(root, Vector3(width * 0.72, 1.1, depth + 0.4), Vector3(0.0, h + 0.9, 0.0), zinc_mat, false)
+
+	# Large roll-up freight doors + loading dock + yellow hazard bumper
+	for dx in [-width * 0.25, width * 0.25]:
+		_add_box(root, Vector3(4.2, 4.2, 0.18), Vector3(float(dx), 2.1, depth * 0.5 + 0.06), door_mat, false)
+		_add_box(root, Vector3(4.6, 0.32, 0.26), Vector3(float(dx), 4.32, depth * 0.5 + 0.14), stripe_mat, false)
+	# Concrete loading dock slab
+	_add_box(root, Vector3(width * 0.85, 0.45, 2.4), Vector3(0.0, 0.22, depth * 0.5 + 1.2), wall_mat, true)
+	# High clerestory factory windows
+	_add_box(root, Vector3(width * 0.76, 0.95, 0.10), Vector3(0.0, h - 1.0, depth * 0.5 + 0.11), win_mat, false)
+	return root
+
+# ============================================================================
+# 5. GAS STATION (Canopy, fuel islands, mini-mart)
+# ============================================================================
+static func build_gas_station(parent: Node3D, pos: Vector3, rot_y_deg: float) -> Node3D:
+	var root := Node3D.new()
+	root.name = "GasStation"
+	root.position = pos
+	root.rotation_degrees.y = rot_y_deg
+	parent.add_child(root)
+
+	var conc := MaterialLibrary.get_pbr("concrete", Vector3(0.25, 0.25, 0.25), Color(0.76, 0.75, 0.72), 0.86)
+	var red_trim := MaterialLibrary.get_flat(Color(0.84, 0.18, 0.16), 0.45, 0.15)
+	var white_col := MaterialLibrary.get_flat(Color(0.92, 0.92, 0.90), 0.5)
+	var pump_mat := MaterialLibrary.get_flat(Color(0.22, 0.28, 0.34), 0.4, 0.3)
+	var win_mat := MaterialLibrary.get_dynamic_window_material()
+	var lamp_mat := MaterialLibrary.get_dynamic_lamp_material()
+
+	# Concrete forecourt pad
+	_add_box(root, Vector3(18.0, 0.24, 15.0), Vector3(0.0, 0.08, 0.0), conc, true)
+	# Canopy roof + red fascia + under-canopy light panels
+	_add_box(root, Vector3(13.5, 0.65, 7.6), Vector3(0.0, 4.9, 1.8), white_col, false)
+	_add_box(root, Vector3(13.7, 0.42, 7.8), Vector3(0.0, 5.25, 1.8), red_trim, false)
+	_add_box(root, Vector3(9.0, 0.08, 2.2), Vector3(0.0, 4.54, 1.8), lamp_mat, false)
+	# 4 Steel canopy pillars + 2 fuel pump islands
+	for px in [-4.2, 4.2]:
+		_add_box(root, Vector3(0.45, 4.7, 0.45), Vector3(float(px), 2.35, 1.8), white_col, true)
+		_add_box(root, Vector3(1.1, 0.22, 3.6), Vector3(float(px), 0.22, 1.8), conc, true)
+		_add_box(root, Vector3(0.65, 1.55, 0.85), Vector3(float(px), 1.0, 0.8), pump_mat, true)
+		_add_box(root, Vector3(0.65, 1.55, 0.85), Vector3(float(px), 1.0, 2.8), pump_mat, true)
+	# Rear convenience mini-mart
+	_add_box(root, Vector3(11.0, 3.8, 5.2), Vector3(0.0, 1.9, -4.6), white_col, true)
+	_add_box(root, Vector3(11.3, 0.45, 5.4), Vector3(0.0, 3.95, -4.6), red_trim, false)
+	_add_box(root, Vector3(7.5, 2.2, 0.14), Vector3(0.0, 1.4, -1.95), win_mat, false)
+	return root
+
+# ============================================================================
+# 6. RURAL FARM BARN & COASTAL WARUNG SHACK
+# ============================================================================
+static func build_farm_barn(parent: Node3D, pos: Vector3, rot_y_deg: float) -> Node3D:
+	var root := Node3D.new()
+	root.name = "FarmBarn"
+	root.position = pos
+	root.rotation_degrees.y = rot_y_deg
+	parent.add_child(root)
+
+	var wood := MaterialLibrary.get_pbr("wood", Vector3(0.32, 0.32, 0.32), Color(0.68, 0.34, 0.24), 0.88)
+	var zinc := MaterialLibrary.get_pbr("roof_zinc", Vector3(0.35, 0.35, 0.35), Color(0.58, 0.56, 0.52), 0.72, 0.32)
+	var stone := MaterialLibrary.get_pbr("rock", Vector3(0.3, 0.3, 0.3), Color(0.66, 0.64, 0.60), 0.92)
+	var trim := MaterialLibrary.get_flat(Color(0.88, 0.86, 0.80), 0.75)
+
+	_add_box(root, Vector3(10.6, 2.8, 13.6), Vector3(0.0, -1.2, 0.0), stone, true)
+	_add_box(root, Vector3(10.0, 4.8, 13.0), Vector3(0.0, 2.4, 0.0), wood, true)
+	_add_box(root, Vector3(11.4, 0.35, 14.0), Vector3(0.0, 4.95, 0.0), zinc, false)
+	_add_box(root, Vector3(7.8, 1.35, 13.4), Vector3(0.0, 5.75, 0.0), zinc, false)
+	_add_box(root, Vector3(4.0, 1.15, 13.2), Vector3(0.0, 6.85, 0.0), zinc, false)
+	# Barn double doors + white cross trim
+	_add_box(root, Vector3(3.4, 3.2, 0.18), Vector3(0.0, 1.65, 6.54), wood, false)
+	_add_box(root, Vector3(3.6, 0.16, 0.22), Vector3(0.0, 3.3, 6.56), trim, false)
+	_add_box(root, Vector3(0.16, 3.2, 0.22), Vector3(-1.7, 1.65, 6.56), trim, false)
+	_add_box(root, Vector3(0.16, 3.2, 0.22), Vector3(1.7, 1.65, 6.56), trim, false)
+	return root
+
+static func build_coastal_shack(parent: Node3D, pos: Vector3, rot_y_deg: float) -> Node3D:
+	var root := Node3D.new()
+	root.name = "CoastalWarung"
+	root.position = pos
+	root.rotation_degrees.y = rot_y_deg
+	parent.add_child(root)
+
+	var wood := MaterialLibrary.get_pbr("wood", Vector3(0.4, 0.4, 0.4), Color(0.74, 0.58, 0.42), 0.86)
+	var thatch := MaterialLibrary.get_pbr("dry_grass", Vector3(0.5, 0.5, 0.5), Color(0.78, 0.66, 0.44), 0.94)
+	var deck := MaterialLibrary.get_pbr("wood", Vector3(0.35, 0.35, 0.35), Color(0.56, 0.44, 0.32), 0.88)
+	var lamp := MaterialLibrary.get_dynamic_lamp_material()
+
+	# Wooden stilt deck
+	_add_box(root, Vector3(6.4, 0.24, 5.2), Vector3(0.0, 0.55, 0.0), deck, true)
+	for sx in [-2.8, 2.8]:
+		for sz in [-2.2, 2.2]:
+			_add_box(root, Vector3(0.24, 2.2, 0.24), Vector3(float(sx), -0.4, float(sz)), deck, false)
+			_add_box(root, Vector3(0.20, 2.7, 0.20), Vector3(float(sx), 1.9, float(sz)), wood, true)
+	# Rear counter & open seaside pavilion
+	_add_box(root, Vector3(5.8, 2.4, 0.20), Vector3(0.0, 1.8, -2.2), wood, true)
+	_add_box(root, Vector3(4.6, 1.0, 0.75), Vector3(0.0, 1.15, -0.8), wood, true)
+	# Sloped tropical thatch/wood roof
+	_add_box(root, Vector3(7.4, 0.32, 6.2), Vector3(0.0, 3.35, 0.0), thatch, false)
+	_add_box(root, Vector3(5.2, 0.75, 4.2), Vector3(0.0, 3.85, 0.0), thatch, false)
+	# Warm hanging bulb
+	_add_box(root, Vector3(0.24, 0.24, 0.24), Vector3(0.0, 3.05, 0.6), lamp, false)
+	return root

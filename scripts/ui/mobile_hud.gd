@@ -9,6 +9,7 @@ extends CanvasLayer
 
 var player: Node3D
 var camera_rig: Node3D
+var sky_weather: SkyWeatherController
 
 var _gameplay_root: Control
 var _radar: MinimapRadar
@@ -45,6 +46,9 @@ func bind_world(p: Node3D, cam: Node3D) -> void:
 	camera_rig = cam
 	if _radar:
 		_radar.player = p
+
+func bind_environment(sw: SkyWeatherController) -> void:
+	sky_weather = sw
 
 func _connect_events() -> void:
 	GameEvents.player_stats_changed.connect(_on_stats_changed)
@@ -342,43 +346,80 @@ func _build_dialogue_panel() -> void:
 func _build_pause_panel() -> void:
 	_pause_panel = PanelContainer.new()
 	_pause_panel.visible = false
-	_pause_panel.anchor_left = 0.28
-	_pause_panel.anchor_right = 0.72
-	_pause_panel.anchor_top = 0.14
-	_pause_panel.anchor_bottom = 0.86
+	_pause_panel.anchor_left = 0.22
+	_pause_panel.anchor_right = 0.78
+	_pause_panel.anchor_top = 0.08
+	_pause_panel.anchor_bottom = 0.92
 	_pause_panel.add_theme_stylebox_override("panel", _make_btn_style(Color(0.07, 0.08, 0.11, 0.94), Color(0.95, 0.76, 0.30), 16))
 	add_child(_pause_panel)
 
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 12)
+	vb.add_theme_constant_override("separation", 8)
 	_pause_panel.add_child(vb)
 
 	var title := Label.new()
 	title.text = "MILESTONE 87 — PAUSED"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_font_size_override("font_size", 20)
 	title.add_theme_color_override("font_color", Color(1.0, 0.84, 0.36))
 	vb.add_child(title)
 
 	var gfx_lbl := Label.new()
-	gfx_lbl.text = "Graphics Preset (Android Performance)"
+	gfx_lbl.text = "Graphics Quality (Android Performance)"
 	gfx_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(gfx_lbl)
 
 	var gfx_row := HBoxContainer.new()
 	gfx_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	gfx_row.add_theme_constant_override("separation", 8)
+	gfx_row.add_theme_constant_override("separation", 6)
 	vb.add_child(gfx_row)
-	for p in ["low", "medium", "high"]:
+	for p in ["low", "medium", "high", "ultra"]:
 		var b := Button.new()
 		b.text = p.capitalize()
-		b.custom_minimum_size = Vector2(88, 38)
+		b.custom_minimum_size = Vector2(78, 34)
 		_style_action_button(b, Color(0.50, 0.74, 0.92), 10)
 		b.pressed.connect(func():
 			GameSettings.apply_graphics_preset(p)
-			_on_notification_requested("Graphics preset set to %s" % p.capitalize(), 2.0)
+			_on_notification_requested("Graphics preset: %s" % p.capitalize(), 2.0)
 		)
 		gfx_row.add_child(b)
+
+	var env_lbl := Label.new()
+	env_lbl.text = "Time of Day & Weather"
+	env_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(env_lbl)
+
+	var time_row := HBoxContainer.new()
+	time_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	time_row.add_theme_constant_override("separation", 6)
+	vb.add_child(time_row)
+	for tp in ["day", "sunset", "night"]:
+		var tb := Button.new()
+		tb.text = tp.capitalize()
+		tb.custom_minimum_size = Vector2(88, 32)
+		_style_action_button(tb, Color(0.95, 0.74, 0.34), 10)
+		tb.pressed.connect(func():
+			if sky_weather:
+				sky_weather.set_time_preset(tp)
+				_on_notification_requested("Time set to %s" % tp.capitalize(), 2.0)
+		)
+		time_row.add_child(tb)
+
+	var wx_row := HBoxContainer.new()
+	wx_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	wx_row.add_theme_constant_override("separation", 6)
+	vb.add_child(wx_row)
+	for wp in ["clear", "cloudy", "rain", "foggy"]:
+		var wb := Button.new()
+		wb.text = wp.capitalize()
+		wb.custom_minimum_size = Vector2(78, 32)
+		_style_action_button(wb, Color(0.58, 0.82, 0.86), 10)
+		wb.pressed.connect(func():
+			if sky_weather:
+				sky_weather.set_weather(wp)
+				_on_notification_requested("Weather: %s" % wp.capitalize(), 2.0)
+		)
+		wx_row.add_child(wb)
 
 	var sens_lbl := Label.new()
 	sens_lbl.text = "Camera Sensitivity"
@@ -409,7 +450,7 @@ func _build_pause_panel() -> void:
 
 	var resume_btn := Button.new()
 	resume_btn.text = "Resume Game"
-	resume_btn.custom_minimum_size = Vector2(0, 44)
+	resume_btn.custom_minimum_size = Vector2(0, 40)
 	_style_action_button(resume_btn, Color(0.36, 0.84, 0.52), 12)
 	resume_btn.pressed.connect(_toggle_pause)
 	vb.add_child(resume_btn)

@@ -79,3 +79,66 @@ static func get_foliage(tint: Color = Color(0.28, 0.46, 0.22)) -> StandardMateri
 		mat.normal_scale = 0.7
 	_cache[key] = mat
 	return mat
+
+static var _terrain_mat: ShaderMaterial = null
+static var _night_window_mat: StandardMaterial3D = null
+static var _night_lamp_mat: StandardMaterial3D = null
+
+static func get_terrain_splat_material() -> ShaderMaterial:
+	if _terrain_mat != null:
+		return _terrain_mat
+	var sm := ShaderMaterial.new()
+	sm.shader = load("res://scripts/world/terrain_splat.gdshader")
+	if ResourceLoader.exists("res://assets/textures/grass/albedo.jpg"):
+		sm.set_shader_parameter("grass_albedo", load("res://assets/textures/grass/albedo.jpg"))
+	if ResourceLoader.exists("res://assets/textures/dirt/albedo.jpg"):
+		sm.set_shader_parameter("dirt_albedo", load("res://assets/textures/dirt/albedo.jpg"))
+	if ResourceLoader.exists("res://assets/textures/sand/albedo.jpg"):
+		sm.set_shader_parameter("sand_albedo", load("res://assets/textures/sand/albedo.jpg"))
+	if ResourceLoader.exists("res://assets/textures/rock/albedo.jpg"):
+		sm.set_shader_parameter("rock_albedo", load("res://assets/textures/rock/albedo.jpg"))
+	_terrain_mat = sm
+	return _terrain_mat
+
+static func get_dynamic_window_material() -> StandardMaterial3D:
+	if _night_window_mat != null:
+		return _night_window_mat
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.18, 0.25, 0.34)
+	mat.roughness = 0.14
+	mat.metallic = 0.35
+	mat.emission_enabled = true
+	mat.emission = Color(0.95, 0.72, 0.36)
+	mat.emission_energy_multiplier = 0.0
+	_night_window_mat = mat
+	return _night_window_mat
+
+static func get_dynamic_lamp_material() -> StandardMaterial3D:
+	if _night_lamp_mat != null:
+		return _night_lamp_mat
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.95, 0.92, 0.82)
+	mat.roughness = 0.25
+	mat.emission_enabled = true
+	mat.emission = Color(1.0, 0.86, 0.55)
+	mat.emission_energy_multiplier = 0.3
+	_night_lamp_mat = mat
+	return _night_lamp_mat
+
+static func set_night_illumination(factor: float) -> void:
+	var f := clampf(factor, 0.0, 1.0)
+	if _night_window_mat:
+		_night_window_mat.emission_energy_multiplier = f * 0.82
+	if _night_lamp_mat:
+		_night_lamp_mat.emission_energy_multiplier = 0.25 + f * 3.2
+
+static func set_surface_wetness(wetness: float) -> void:
+	var w := clampf(wetness, 0.0, 1.0)
+	if _terrain_mat:
+		_terrain_mat.set_shader_parameter("wetness", w)
+	for k in _cache.keys():
+		if str(k).begins_with("asphalt|") or str(k).begins_with("sidewalk|"):
+			var mat := _cache[k] as StandardMaterial3D
+			if mat:
+				mat.roughness = lerpf(0.88, 0.28, w)
+
