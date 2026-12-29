@@ -40,6 +40,7 @@ var _dlg_index: int = 0
 
 var _pause_panel: PanelContainer
 var _title_panel: Control
+var _mp_panel: MultiplayerPanel
 
 func _ready() -> void:
 	layer = 10
@@ -653,6 +654,17 @@ func _build_pause_panel() -> void:
 	)
 	vb.add_child(drs_chk)
 
+	var mp_pause_btn := Button.new()
+	mp_pause_btn.text = "LAN Multiplayer (Wi-Fi)"
+	mp_pause_btn.custom_minimum_size = Vector2(0, 36)
+	_style_action_button(mp_pause_btn, Color(0.32, 0.78, 0.96), 12)
+	mp_pause_btn.pressed.connect(func():
+		_pause_panel.visible = false
+		if _mp_panel:
+			_mp_panel.visible = true
+	)
+	vb.add_child(mp_pause_btn)
+
 	var resume_btn := Button.new()
 	resume_btn.text = "Resume Game"
 	resume_btn.custom_minimum_size = Vector2(0, 40)
@@ -745,6 +757,30 @@ func _build_title_overlay() -> void:
 		_on_notification_requested("Welcome to Simpang 87! Talk to Bang Hendra at the monument.", 4.0)
 	)
 	vb.add_child(play_btn)
+
+	var mp_btn := Button.new()
+	mp_btn.text = "LAN MULTIPLAYER (WI-FI)"
+	mp_btn.custom_minimum_size = Vector2(300, 44)
+	mp_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_style_action_button(mp_btn, Color(0.32, 0.78, 0.96), 12)
+	mp_btn.add_theme_font_size_override("font_size", 15)
+	mp_btn.pressed.connect(func():
+		if _mp_panel:
+			_mp_panel.visible = true
+	)
+	vb.add_child(mp_btn)
+
+	_mp_panel = MultiplayerPanel.new()
+	_mp_panel.name = "MultiplayerPanel"
+	_mp_panel.session_entered_gameplay.connect(func():
+		_title_panel.visible = false
+		_pause_panel.visible = false
+		_gameplay_root.visible = true
+		PlayerInput.input_locked = false
+		get_tree().paused = false
+		_on_notification_requested(NetworkManager.session.get_status_text(), 3.5)
+	)
+	add_child(_mp_panel)
 
 	# Quick Graphics Quality Bar directly on Main Menu
 	var q_row := HBoxContainer.new()

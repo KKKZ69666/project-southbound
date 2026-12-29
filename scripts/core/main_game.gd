@@ -11,6 +11,8 @@ var npc_manager: NPCManager
 var traffic_manager: TrafficManager
 var district_tracker: DistrictTracker
 var world_state_manager: WorldStateManager
+var player_spawner: PlayerSpawner
+var replication_manager: ReplicationManager
 var hud: MobileHUD
 
 func _ready() -> void:
@@ -53,6 +55,16 @@ func _ready() -> void:
 	add_child(world_state_manager)
 	world_state_manager.bind(player, world_builder.sky_weather)
 
+	player_spawner = PlayerSpawner.new()
+	player_spawner.name = "PlayerSpawner"
+	player_spawner.bind_local_player(player)
+	add_child(player_spawner)
+
+	replication_manager = ReplicationManager.new()
+	replication_manager.name = "ReplicationManager"
+	replication_manager.bind_systems(player, player_spawner, world_builder.sky_weather)
+	add_child(replication_manager)
+
 	hud = MobileHUD.new()
 	hud.name = "MobileHUD"
 	add_child(hud)
@@ -61,6 +73,8 @@ func _ready() -> void:
 		hud.bind_environment(world_builder.sky_weather)
 
 func _exit_tree() -> void:
+	if NetworkManager and NetworkManager.is_network_active():
+		NetworkManager.shutdown_session("Exiting world")
 	MaterialLibrary.clear_cache()
 	VegetationScatter.clear_cache()
 	BuildingFactory.clear_cache()
