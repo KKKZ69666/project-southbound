@@ -127,9 +127,14 @@ func _setup_subsystems() -> void:
 func _physics_process(delta: float) -> void:
 	if is_in_vehicle:
 		velocity = Vector3.ZERO
-		var steer_in := PlayerInput.get_move_vector().x
+		var steer_in := PlayerInput.get_vehicle_steer()
 		animator.update_locomotion(0.0, true, 0.0, false, false, true, delta, steer_in)
 		_regen_stamina(delta, 18.0)
+		if PlayerInput.consume_exit_vehicle_pressed() or PlayerInput.consume_interact_pressed():
+			if _current_vehicle is VehicleBase and (_current_vehicle as VehicleBase).interactable:
+				(_current_vehicle as VehicleBase).interactable.execute(self)
+			elif _current_vehicle and _current_vehicle.has_method("execute"):
+				_current_vehicle.execute(self)
 		return
 
 	# Gravity
@@ -284,12 +289,18 @@ func enter_vehicle(veh: Node3D, seat_xform: Transform3D) -> void:
 	model_pivot.rotation = Vector3.ZERO
 	_bank_roll = 0.0
 	animator.trigger_vehicle_enter()
-	GameEvents.player_state_changed.emit("In Vehicle")
+	if camera_rig and camera_rig.has_method("set_vehicle_mode") and veh is VehicleBase:
+		camera_rig.set_vehicle_mode(veh as VehicleBase)
+	var is_moto := (veh is VehicleBase and (veh as VehicleBase).category == "motorcycle")
+	GameEvents.player_state_changed.emit("Riding" if is_moto else "Driving")
 
 func exit_vehicle(exit_pos: Vector3) -> void:
 	is_in_vehicle = false
 	_current_vehicle = null
 	global_position = exit_pos
+	rotation = Vector3.ZERO
 	_col_shape.disabled = false
 	animator.trigger_vehicle_exit()
+	if camera_rig and camera_rig.has_method("set_vehicle_mode"):
+		camera_rig.set_vehicle_mode(null)
 	GameEvents.player_state_changed.emit("Standing")

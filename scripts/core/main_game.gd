@@ -8,6 +8,7 @@ var world_builder: WorldBuilder
 var player: PlayerController
 var camera_rig: ThirdPersonCamera
 var npc_manager: NPCManager
+var traffic_manager: TrafficManager
 var district_tracker: DistrictTracker
 var world_state_manager: WorldStateManager
 var hud: MobileHUD
@@ -36,6 +37,11 @@ func _ready() -> void:
 	npc_manager.name = "NPCManager"
 	add_child(npc_manager)
 	npc_manager.spawn_simpang87_npcs()
+
+	traffic_manager = TrafficManager.new()
+	traffic_manager.name = "TrafficManager"
+	add_child(traffic_manager)
+	traffic_manager.initialize(player, world_builder.sky_weather)
 
 	district_tracker = DistrictTracker.new()
 	district_tracker.name = "DistrictTracker"

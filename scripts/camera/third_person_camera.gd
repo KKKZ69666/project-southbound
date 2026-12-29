@@ -11,10 +11,12 @@ extends Node3D
 @export var max_pitch_deg: float = 12.0  # Gentle upward tilt only; never dips to pavement
 
 var target: Node3D
+var vehicle_target: VehicleBase = null
 var _yaw: float = 0.0
 var _pitch: float = deg_to_rad(-14.0)
 var _dist_index: int = 1
 var _current_dist: float = 4.4
+var _manual_look_cooldown: float = 0.0
 
 var _pitch_pivot: Node3D
 var _spring_arm: SpringArm3D
@@ -50,6 +52,15 @@ func set_target(t: Node3D) -> void:
 	if target:
 		global_position = target.global_position + target_offset
 
+func set_vehicle_mode(veh: VehicleBase) -> void:
+	vehicle_target = veh
+	_manual_look_cooldown = 0.0
+	if veh:
+		# Snap smoothly behind vehicle heading
+		_yaw = veh.rotation.y + PI
+		_pitch = deg_to_rad(-15.0)
+		_dist_index = 1
+
 func get_yaw() -> float:
 	return _yaw
 
@@ -68,6 +79,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			deg_to_rad(min_pitch_deg),
 			deg_to_rad(max_pitch_deg)
 		)
+		_manual_look_cooldown = 2.2
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
 		if not OS.has_feature("android"):
 			Input.set_mouse_mode(
@@ -75,7 +87,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			)
 
 func _physics_process(delta: float) -> void:
-	if not target or not is_instance_valid(target):
+	var active_target: Node3D = vehicle_target if (vehicle_target and is_instance_valid(vehicle_target)) else target
+	if not active_target or not is_instance_valid(active_target):
 		return
 
 	if PlayerInput.consume_camera_zoom_pressed():
@@ -92,21 +105,40 @@ func _physics_process(delta: float) -> void:
 			deg_to_rad(min_pitch_deg),
 			deg_to_rad(max_pitch_deg)
 		)
+		_manual_look_cooldown = 2.2
+	elif _manual_look_cooldown > 0.0:
+		_manual_look_cooldown = maxf(0.0, _manual_look_cooldown - delta)
+
+	# Vehicle chase camera: auto-align behind driving direction & widen chase distance + speed FOV
+	var desired_offset := target_offset
+	var desired_dist := distance_presets[_dist_index]
+	var desired_fov := 60.0
+	if vehicle_target and is_instance_valid(vehicle_target):
+		var is_moto := (vehicle_target.category == "motorcycle")
+		desired_offset = Vector3(0.0, 1.55 if is_moto else 1.95, 0.0)
+		var v_dists: Array = [3.8, 5.0, 6.4] if is_moto else [5.2, 6.8, 8.6]
+		desired_dist = float(v_dists[_dist_index % v_dists.size()])
+		var spd := absf(vehicle_target.current_speed)
+		desired_fov = lerpf(60.0, 69.0, clampf(spd / 28.0, 0.0, 1.0))
+		if _manual_look_cooldown <= 0.0 and spd > 1.2:
+			var chase_yaw := vehicle_target.rotation.y + (PI if vehicle_target.current_speed >= 0.0 else 0.0)
+			_yaw = lerp_angle(_yaw, chase_yaw, 1.0 - exp(-3.6 * delta))
 
 	# Frame-rate independent exponential follow damping
 	var follow_alpha := 1.0 - exp(-follow_smooth * delta)
-	var desired_pos := target.global_position + target_offset
+	var desired_pos := active_target.global_position + desired_offset
 	global_position = global_position.lerp(desired_pos, follow_alpha)
 
-	# Smoothly adjust spring length
-	var zoom_alpha := 1.0 - exp(-8.0 * delta)
-	_current_dist = lerpf(_current_dist, distance_presets[_dist_index], zoom_alpha)
+	# Smoothly adjust spring length & FOV
+	var zoom_alpha := 1.0 - exp(-7.5 * delta)
+	_current_dist = lerpf(_current_dist, desired_dist, zoom_alpha)
 	_spring_arm.spring_length = _current_dist
+	camera.fov = lerpf(camera.fov, desired_fov, zoom_alpha)
 
 	rotation.y = _yaw
 	_pitch_pivot.rotation.x = _pitch
 
 	# Hard safety floor clamp so camera never dips below ankle/ground height
-	var min_cam_y := target.global_position.y + 0.65
+	var min_cam_y := active_target.global_position.y + 0.65
 	if camera.global_position.y < min_cam_y:
 		camera.global_position.y = min_cam_y

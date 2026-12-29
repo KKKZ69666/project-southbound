@@ -88,6 +88,18 @@ func _draw() -> void:
 		draw_circle(center + rel, 4.0, Color(0.04, 0.04, 0.05, 0.85))
 		draw_circle(center + rel, 2.9, col)
 
+	# Live traffic & parked drivable vehicle blips
+	for vn in get_tree().get_nodes_in_group("vehicles"):
+		var veh := vn as VehicleBase
+		if not veh or not veh.visible or veh.control_mode == VehicleBase.ControlMode.MODE_PLAYER:
+			continue
+		var vrel := Vector2(veh.global_position.x - p_pos.x, veh.global_position.z - p_pos.z) * map_scale
+		if vrel.length() > radius - 7.0:
+			continue
+		var vcol := Color(0.96, 0.66, 0.24, 0.90) if veh.control_mode == VehicleBase.ControlMode.MODE_NPC_TRAFFIC else Color(0.36, 0.86, 0.56, 0.85)
+		draw_rect(Rect2(center + vrel - Vector2(2.4, 2.4), Vector2(4.8, 4.8)), Color(0.04, 0.04, 0.05, 0.85))
+		draw_rect(Rect2(center + vrel - Vector2(1.7, 1.7), Vector2(3.4, 3.4)), vcol)
+
 	# Outlined RyuDX directional chevron
 	var fwd := Vector2(sin(p_yaw), cos(p_yaw))
 	var right := Vector2(fwd.y, -fwd.x)

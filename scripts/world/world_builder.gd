@@ -503,43 +503,12 @@ func _build_bengkel_commercial_se() -> void:
 	_build_parked_sedan(se, Vector3(18.0, 0.19, 17.5), 18.0)
 
 func _build_parked_sedan(parent: Node3D, pos: Vector3, rot_y_deg: float) -> void:
-	var car := VehicleInteractable.new()
+	var car := VehicleBase.new()
 	car.name = "Surya87Sedan"
-	car.display_name = "Surya 87 Sedan"
-	car.position = pos
-	car.rotation_degrees.y = rot_y_deg
+	car.configure("sedan", Color(0.46, 0.07, 0.09), VehicleBase.ControlMode.MODE_PARKED)
 	parent.add_child(car)
-
-	if ResourceLoader.exists(PROP_SEDAN):
-		var packed := load(PROP_SEDAN) as PackedScene
-		if packed:
-			var inst := packed.instantiate()
-			inst.name = "SedanModel"
-			_enhance_vehicle_materials(inst)
-			car.add_child(inst)
-
-	# Clean solid collision box on layer 5 (vehicle = bitmask 16)
-	var body := StaticBody3D.new()
-	body.collision_layer = 16
-	body.collision_mask = 0
-	var col := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(1.86, 1.38, 4.30)
-	col.shape = box
-	col.position = Vector3(0.0, 0.76, 0.0)
-	body.add_child(col)
-	car.add_child(body)
-
-	# Indonesian Right-Hand Drive seat aligned inside cabin below 1.44m roof
-	var seat := Node3D.new()
-	seat.position = Vector3(-0.38, 0.04, 0.05)
-	car.add_child(seat)
-	car.seat_marker = seat
-
-	var exit_m := Node3D.new()
-	exit_m.position = Vector3(-1.80, 0.05, 0.05)
-	car.add_child(exit_m)
-	car.exit_marker = exit_m
+	car.global_position = pos
+	car.rotation_degrees.y = rot_y_deg
 
 func _enhance_vehicle_materials(node: Node) -> void:
 	if node is MeshInstance3D:

@@ -12,6 +12,11 @@ var camera_rig: Node3D
 var sky_weather: SkyWeatherController
 
 var _gameplay_root: Control
+var _foot_controls: Control
+var _vehicle_controls: Control
+var _active_vehicle: VehicleBase = null
+var _speed_label: Label
+var _veh_name_label: Label
 var _radar: MinimapRadar
 var _district_label: Label
 var _clock_label: Label
@@ -79,6 +84,30 @@ func _connect_events() -> void:
 	GameEvents.dialogue_requested.connect(_on_dialogue_requested)
 	GameEvents.dialogue_closed.connect(_on_dialogue_closed)
 	GameEvents.notification_requested.connect(_on_notification_requested)
+	GameEvents.vehicle_entered.connect(_on_vehicle_entered)
+	GameEvents.vehicle_exited.connect(_on_vehicle_exited)
+
+func _on_vehicle_entered(veh: Node, _cat: String, vname: String) -> void:
+	_active_vehicle = veh as VehicleBase
+	if _foot_controls:
+		_foot_controls.visible = false
+	if _vehicle_controls:
+		_vehicle_controls.visible = true
+	if _veh_name_label:
+		_veh_name_label.text = vname.to_upper()
+	if _interact_btn:
+		_interact_btn.visible = false
+
+func _on_vehicle_exited(_veh: Node) -> void:
+	_active_vehicle = null
+	PlayerInput.touch_gas_held = false
+	PlayerInput.touch_brake_held = false
+	PlayerInput.touch_steer_left_held = false
+	PlayerInput.touch_steer_right_held = false
+	if _vehicle_controls:
+		_vehicle_controls.visible = false
+	if _foot_controls:
+		_foot_controls.visible = true
 
 func _process(delta: float) -> void:
 	if _toast_timer > 0.0:
@@ -87,6 +116,8 @@ func _process(delta: float) -> void:
 			_toast_panel.visible = false
 	if _fps_label and _fps_label.visible:
 		_fps_label.text = "FPS: %d" % Engine.get_frames_per_second()
+	if _active_vehicle and is_instance_valid(_active_vehicle) and _speed_label:
+		_speed_label.text = "%d KM/H" % int(round(_active_vehicle.get_speed_kmh()))
 	if Input.is_action_just_pressed("pause") and not _title_panel.visible:
 		_toggle_pause()
 
@@ -212,6 +243,15 @@ func _build_ui() -> void:
 	_fps_label.add_theme_constant_override("outline_size", 4)
 	status_row.add_child(_fps_label)
 
+	# ========================================================================
+	# ON-FOOT CONTROLS CONTAINER (Hidden automatically while driving)
+	# ========================================================================
+	_foot_controls = Control.new()
+	_foot_controls.name = "OnFootControls"
+	_foot_controls.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_foot_controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gameplay_root.add_child(_foot_controls)
+
 	# Bottom-Left: Virtual Joystick
 	var joy := TouchVirtualJoystick.new()
 	joy.name = "VirtualJoystick"
@@ -223,7 +263,7 @@ func _build_ui() -> void:
 	joy.offset_top = -206
 	joy.offset_right = 206
 	joy.offset_bottom = -26
-	_gameplay_root.add_child(joy)
+	_foot_controls.add_child(joy)
 
 	# Bottom-Center: Context-sensitive Interact Button (hidden when no valid target!)
 	_interact_btn = Button.new()
@@ -240,7 +280,7 @@ func _build_ui() -> void:
 	_style_action_button(_interact_btn, Color(1.0, 0.80, 0.28), 24)
 	_interact_btn.add_theme_font_size_override("font_size", 16)
 	_interact_btn.pressed.connect(func(): PlayerInput.trigger_touch_interact())
-	_gameplay_root.add_child(_interact_btn)
+	_foot_controls.add_child(_interact_btn)
 
 	# Bottom-Right: Sleek Tactile Action Buttons Cluster (Jump, Sprint, Crouch, Jab) — zero overlap
 	var act := Control.new()
@@ -253,7 +293,7 @@ func _build_ui() -> void:
 	act.offset_right = -18
 	act.offset_bottom = -18
 	act.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_gameplay_root.add_child(act)
+	_foot_controls.add_child(act)
 
 	var jump_btn := HudActionButton.new()
 	jump_btn.position = Vector2(142, 124)
@@ -283,6 +323,121 @@ func _build_ui() -> void:
 	jab_btn.setup("jab", "JAB", Color(0.94, 0.34, 0.30), true)
 	jab_btn.pressed.connect(func(): PlayerInput.trigger_touch_attack())
 	act.add_child(jab_btn)
+
+	# ========================================================================
+	# CONTEXTUAL VEHICLE DRIVING CONTROLS (Auto-shown when driving car or moto)
+	# ========================================================================
+	_vehicle_controls = Control.new()
+	_vehicle_controls.name = "VehicleControls"
+	_vehicle_controls.visible = false
+	_vehicle_controls.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_vehicle_controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_gameplay_root.add_child(_vehicle_controls)
+
+	# Bottom-Left: Left / Right Steering Buttons
+	var steer_box := Control.new()
+	steer_box.anchor_left = 0.0
+	steer_box.anchor_top = 1.0
+	steer_box.anchor_right = 0.0
+	steer_box.anchor_bottom = 1.0
+	steer_box.offset_left = 26
+	steer_box.offset_top = -132
+	steer_box.offset_right = 236
+	steer_box.offset_bottom = -26
+	steer_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vehicle_controls.add_child(steer_box)
+
+	var left_btn := HudActionButton.new()
+	left_btn.position = Vector2(4, 12)
+	left_btn.size = Vector2(86, 86)
+	left_btn.setup("steer_left", "LEFT", Color(0.96, 0.78, 0.30), true)
+	left_btn.button_down.connect(func(): PlayerInput.touch_steer_left_held = true)
+	left_btn.button_up.connect(func(): PlayerInput.touch_steer_left_held = false)
+	steer_box.add_child(left_btn)
+
+	var right_btn := HudActionButton.new()
+	right_btn.position = Vector2(108, 12)
+	right_btn.size = Vector2(86, 86)
+	right_btn.setup("steer_right", "RIGHT", Color(0.96, 0.78, 0.30), true)
+	right_btn.button_down.connect(func(): PlayerInput.touch_steer_right_held = true)
+	right_btn.button_up.connect(func(): PlayerInput.touch_steer_right_held = false)
+	steer_box.add_child(right_btn)
+
+	# Bottom-Center: Obsidian-Gold Live Speedometer & Vehicle Name Badge
+	var speed_panel := PanelContainer.new()
+	speed_panel.anchor_left = 0.5
+	speed_panel.anchor_right = 0.5
+	speed_panel.anchor_top = 1.0
+	speed_panel.anchor_bottom = 1.0
+	speed_panel.offset_left = -120
+	speed_panel.offset_right = 120
+	speed_panel.offset_top = -84
+	speed_panel.offset_bottom = -20
+	speed_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	speed_panel.add_theme_stylebox_override("panel", _make_btn_style(Color(0.06, 0.07, 0.10, 0.84), Color(0.96, 0.76, 0.28), 14))
+	_vehicle_controls.add_child(speed_panel)
+
+	var sp_vb := VBoxContainer.new()
+	sp_vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	sp_vb.add_theme_constant_override("separation", 1)
+	speed_panel.add_child(sp_vb)
+
+	_speed_label = Label.new()
+	_speed_label.text = "0 KM/H"
+	_speed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_speed_label.add_theme_font_size_override("font_size", 22)
+	_speed_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.34))
+	sp_vb.add_child(_speed_label)
+
+	_veh_name_label = Label.new()
+	_veh_name_label.text = "SURYA 87 SEDAN"
+	_veh_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_veh_name_label.add_theme_font_size_override("font_size", 11)
+	_veh_name_label.add_theme_color_override("font_color", Color(0.86, 0.90, 0.94))
+	sp_vb.add_child(_veh_name_label)
+
+	# Bottom-Right: Gas, Brake/Reverse, Horn & Exit Vehicle Cluster
+	var drv_act := Control.new()
+	drv_act.anchor_left = 1.0
+	drv_act.anchor_top = 1.0
+	drv_act.anchor_right = 1.0
+	drv_act.anchor_bottom = 1.0
+	drv_act.offset_left = -264
+	drv_act.offset_top = -232
+	drv_act.offset_right = -18
+	drv_act.offset_bottom = -18
+	drv_act.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vehicle_controls.add_child(drv_act)
+
+	var gas_btn := HudActionButton.new()
+	gas_btn.position = Vector2(148, 118)
+	gas_btn.size = Vector2(88, 88)
+	gas_btn.setup("gas", "GAS", Color(0.26, 0.88, 0.52), true)
+	gas_btn.button_down.connect(func(): PlayerInput.touch_gas_held = true)
+	gas_btn.button_up.connect(func(): PlayerInput.touch_gas_held = false)
+	drv_act.add_child(gas_btn)
+
+	var brake_btn := HudActionButton.new()
+	brake_btn.position = Vector2(46, 126)
+	brake_btn.size = Vector2(80, 80)
+	brake_btn.setup("brake", "BRAKE", Color(0.94, 0.30, 0.28), true)
+	brake_btn.button_down.connect(func(): PlayerInput.touch_brake_held = true)
+	brake_btn.button_up.connect(func(): PlayerInput.touch_brake_held = false)
+	drv_act.add_child(brake_btn)
+
+	var horn_btn := HudActionButton.new()
+	horn_btn.position = Vector2(62, 42)
+	horn_btn.size = Vector2(66, 66)
+	horn_btn.setup("horn", "HORN", Color(0.98, 0.74, 0.22), true)
+	horn_btn.pressed.connect(func(): PlayerInput.trigger_touch_horn())
+	drv_act.add_child(horn_btn)
+
+	var exit_btn := HudActionButton.new()
+	exit_btn.position = Vector2(156, 30)
+	exit_btn.size = Vector2(72, 72)
+	exit_btn.setup("exit", "EXIT", Color(0.42, 0.76, 0.98), true)
+	exit_btn.pressed.connect(func(): PlayerInput.trigger_touch_exit_vehicle())
+	drv_act.add_child(exit_btn)
 
 	# Toast notification banner (Top-Center)
 	_toast_panel = PanelContainer.new()

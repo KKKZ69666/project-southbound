@@ -103,6 +103,23 @@ func _draw() -> void:
 			# Crisp twin vertical pause bars
 			draw_rect(Rect2(center + Vector2(-6.5, -7.5), Vector2(4.2, 15.0)), accent_hi, true)
 			draw_rect(Rect2(center + Vector2(2.3, -7.5), Vector2(4.2, 15.0)), accent_hi, true)
+		"steer_left":
+			_draw_chevron(ic + Vector2(-2.0, 0.0), Vector2(-1.0, 0.0), 13.0, accent_hi, 3.6)
+		"steer_right":
+			_draw_chevron(ic + Vector2(2.0, 0.0), Vector2(1.0, 0.0), 13.0, accent_hi, 3.6)
+		"gas":
+			_draw_chevron(ic + Vector2(0.0, -4.0), Vector2(0.0, -1.0), 12.0, accent_hi, 3.4)
+			_draw_chevron(ic + Vector2(0.0, 4.0), Vector2(0.0, -1.0), 9.0, icon_col, 2.4)
+		"brake":
+			draw_rect(Rect2(ic - Vector2(9.0, 7.0), Vector2(18.0, 14.0)), accent_hi, false, 2.8)
+			draw_line(ic + Vector2(-5.5, 0.0), ic + Vector2(5.5, 0.0), icon_col, 3.0, true)
+		"horn":
+			draw_circle(ic, 9.5, Color(accent_hi.r, accent_hi.g, accent_hi.b, 0.25))
+			draw_arc(ic, 9.5, 0.0, TAU, 24, accent_hi, 2.2, true)
+			draw_circle(ic, 3.8, icon_col)
+		"exit":
+			draw_rect(Rect2(ic - Vector2(9.0, 8.0), Vector2(10.0, 16.0)), icon_col, false, 2.2)
+			_draw_chevron(ic + Vector2(5.5, 0.0), Vector2(1.0, 0.0), 8.5, accent_hi, 2.8)
 
 	if is_circular and label_text != "":
 		var font := ThemeDB.fallback_font

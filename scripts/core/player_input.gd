@@ -6,10 +6,16 @@ var touch_move_vector: Vector2 = Vector2.ZERO
 var touch_camera_delta: Vector2 = Vector2.ZERO
 var touch_sprint_held: bool = false
 var touch_crouch_toggled: bool = false
+var touch_gas_held: bool = false
+var touch_brake_held: bool = false
+var touch_steer_left_held: bool = false
+var touch_steer_right_held: bool = false
 var _touch_jump_queued: bool = false
 var _touch_interact_queued: bool = false
 var _touch_attack_queued: bool = false
 var _touch_zoom_queued: bool = false
+var _touch_horn_queued: bool = false
+var _touch_exit_vehicle_queued: bool = false
 
 var input_locked: bool = false
 
@@ -21,6 +27,28 @@ func get_move_vector() -> Vector2:
 	if combined.length() > 1.0:
 		combined = combined.normalized()
 	return combined
+
+func get_vehicle_throttle() -> float:
+	if input_locked:
+		return 0.0
+	var t := 0.0
+	if touch_gas_held or Input.is_action_pressed("move_forward"):
+		t += 1.0
+	if touch_brake_held or Input.is_action_pressed("move_backward") or Input.is_action_pressed("jump"):
+		t -= 1.0
+	return clampf(t, -1.0, 1.0)
+
+func get_vehicle_steer() -> float:
+	if input_locked:
+		return 0.0
+	var s := 0.0
+	if touch_steer_left_held or Input.is_action_pressed("move_left"):
+		s -= 1.0
+	if touch_steer_right_held or Input.is_action_pressed("move_right"):
+		s += 1.0
+	if absf(s) < 0.01 and absf(touch_move_vector.x) > 0.15:
+		s = touch_move_vector.x
+	return clampf(s, -1.0, 1.0)
 
 func consume_camera_delta() -> Vector2:
 	var d := touch_camera_delta
@@ -79,6 +107,22 @@ func consume_camera_zoom_pressed() -> bool:
 	_touch_zoom_queued = false
 	return pressed
 
+func consume_horn_pressed() -> bool:
+	if input_locked:
+		_touch_horn_queued = false
+		return false
+	var pressed := _touch_horn_queued or Input.is_key_pressed(KEY_H)
+	_touch_horn_queued = false
+	return pressed
+
+func consume_exit_vehicle_pressed() -> bool:
+	if input_locked:
+		_touch_exit_vehicle_queued = false
+		return false
+	var pressed := _touch_exit_vehicle_queued
+	_touch_exit_vehicle_queued = false
+	return pressed
+
 func trigger_touch_jump() -> void:
 	_touch_jump_queued = true
 
@@ -93,3 +137,9 @@ func trigger_touch_attack() -> void:
 
 func trigger_touch_zoom() -> void:
 	_touch_zoom_queued = true
+
+func trigger_touch_horn() -> void:
+	_touch_horn_queued = true
+
+func trigger_touch_exit_vehicle() -> void:
+	_touch_exit_vehicle_queued = true
