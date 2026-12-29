@@ -67,9 +67,10 @@ static func build_road_strip(parent: Node3D, p0: Vector3, p1: Vector3, width: fl
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var road_mat: StandardMaterial3D
 	if is_dirt:
-		road_mat = MaterialLibrary.get_pbr("dirt", Vector3(0.22, 0.22, 0.22), Color(0.72, 0.62, 0.48), 0.94)
+		road_mat = MaterialLibrary.get_pbr("dirt", Vector3(0.24, 0.24, 0.24), Color(0.68, 0.58, 0.44), 0.94)
 	else:
-		road_mat = MaterialLibrary.get_pbr("asphalt", Vector3(0.18, 0.18, 0.18), Color(0.42, 0.43, 0.46), 0.88)
+		road_mat = MaterialLibrary.get_pbr("asphalt", Vector3(0.24, 0.24, 0.24), Color(0.54, 0.53, 0.50), 0.88)
+		road_mat.normal_scale = 1.25
 	road_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mi.material_override = road_mat
 	holder.add_child(mi)
@@ -85,25 +86,29 @@ static func build_road_strip(parent: Node3D, p0: Vector3, p1: Vector3, width: fl
 	sb.add_child(cs)
 	holder.add_child(sb)
 
-	# Dashed yellow centerline + shoulder lines for paved roads
+	# Double yellow centerlines on main avenues (>= 10m), dashed yellow on secondary roads
 	if not is_dirt:
-		var yellow := MaterialLibrary.get_flat(Color(0.92, 0.72, 0.16), 0.65)
+		var yellow := MaterialLibrary.get_flat(Color(0.90, 0.72, 0.18), 0.72)
 		var dash_count := int(total_len / 9.0)
 		var yaw := atan2(fwd.x, fwd.y)
+		var is_wide := width >= 10.0
+		var offsets: Array = [-0.22, 0.22] if is_wide else [0.0]
 		for k in range(1, dash_count):
 			var t := float(k) / float(dash_count)
 			var cx := lerpf(p0.x, p1.x, t)
 			var cz := lerpf(p0.z, p1.z, t)
 			var cy := TerrainSampler.get_height(cx, cz) + 0.165
-			var dash := MeshInstance3D.new()
-			var bm := BoxMesh.new()
-			bm.size = Vector3(0.22, 0.02, 3.6)
-			dash.mesh = bm
-			dash.material_override = yellow
-			dash.position = Vector3(cx, cy, cz)
-			dash.rotation.y = yaw
-			dash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			holder.add_child(dash)
+			for off_val in offsets:
+				var off: float = float(off_val)
+				var dash := MeshInstance3D.new()
+				var bm := BoxMesh.new()
+				bm.size = Vector3(0.14 if is_wide else 0.20, 0.02, 7.6 if is_wide else 3.8)
+				dash.mesh = bm
+				dash.material_override = yellow
+				dash.position = Vector3(cx + right.x * off, cy, cz + right.y * off)
+				dash.rotation.y = yaw
+				dash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				holder.add_child(dash)
 
 	# Raised urban sidewalks along both edges, gapped cleanly at cross-street intersections
 	if with_sidewalks and not is_dirt:

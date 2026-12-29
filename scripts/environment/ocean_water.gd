@@ -43,10 +43,18 @@ func _build_ocean() -> void:
 	add_child(floor_body)
 
 func _build_inland_waters() -> void:
+	var sh := load("res://scripts/environment/inland_water.gdshader")
 	inland_mat = ShaderMaterial.new()
-	inland_mat.shader = load("res://scripts/environment/inland_water.gdshader")
+	inland_mat.shader = sh
+	inland_mat.set_shader_parameter("flow_speed", 1.85)
 
-	# 1. Highland Lake (Danau Lembah) at (312, -330)
+	var lake_mat := ShaderMaterial.new()
+	lake_mat.shader = sh
+	lake_mat.set_shader_parameter("flow_speed", 0.25)
+	lake_mat.set_shader_parameter("water_color", Vector3(0.06, 0.30, 0.40))
+	lake_mat.set_shader_parameter("deep_color", Vector3(0.02, 0.14, 0.24))
+
+	# 1. Highland Lake (Danau Lembah) at (312, -330) — calmer surface movement
 	lake_mesh = MeshInstance3D.new()
 	lake_mesh.name = "DanauLembahLake"
 	var cyl := CylinderMesh.new()
@@ -55,7 +63,7 @@ func _build_inland_waters() -> void:
 	cyl.height = 0.12
 	cyl.radial_segments = 28
 	lake_mesh.mesh = cyl
-	lake_mesh.material_override = inland_mat
+	lake_mesh.material_override = lake_mat
 	lake_mesh.position = Vector3(312.0, TerrainSampler.RIVER_LEVEL, -330.0)
 	lake_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(lake_mesh)
@@ -98,6 +106,8 @@ func set_sky_tint(col: Color) -> void:
 		water_mat.set_shader_parameter("sky_tint", v)
 	if inland_mat:
 		inland_mat.set_shader_parameter("sky_tint", v)
+	if lake_mesh and lake_mesh.material_override is ShaderMaterial:
+		(lake_mesh.material_override as ShaderMaterial).set_shader_parameter("sky_tint", v)
 
 func set_quality(preset: String) -> void:
 	if not water_mesh:
