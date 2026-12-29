@@ -679,9 +679,10 @@ func _build_distant_landmarks() -> void:
 	ridge_mat.metallic = 0.0
 	ridge_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 
-	# Build a continuous sculpted mountain range arc wrapping North & West behind the 840m world
-	_build_mountain_arc(dist, ridge_mat, Vector3(0.0, -4.0, -535.0), 1240.0, 175.0, 118.0, 0.0)
-	_build_mountain_arc(dist, ridge_mat, Vector3(-545.0, -4.0, -60.0), 980.0, 160.0, 96.0, 90.0)
+	# Build continuous sculpted mountain ranges wrapping North, West & Far East behind the 1,320m world
+	_build_mountain_arc(dist, ridge_mat, Vector3(0.0, -4.0, -785.0), 1780.0, 220.0, 148.0, 0.0)
+	_build_mountain_arc(dist, ridge_mat, Vector3(-795.0, -4.0, -80.0), 1480.0, 200.0, 128.0, 90.0)
+	_build_mountain_arc(dist, ridge_mat, Vector3(815.0, -4.0, -260.0), 1120.0, 180.0, 104.0, -90.0)
 
 func _build_mountain_arc(parent: Node3D, mat: Material, center: Vector3, length: float,
 		depth: float, max_h: float, rot_y_deg: float) -> void:

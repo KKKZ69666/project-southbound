@@ -49,7 +49,7 @@ func _run_checks(main: Node) -> void:
 	_assert(tm != null and wm != null, "WorldTimeManager & WeatherManager active")
 
 	# 1. Verify Expanded 7x7 World Dimensions & New Landmarks
-	_assert(TerrainSampler.CHUNK_MIN == -3 and TerrainSampler.CHUNK_MAX == 3, "World expanded to 7x7 chunk grid (840m x 840m)")
+	_assert(TerrainSampler.CHUNK_MIN <= -3 and TerrainSampler.CHUNK_MAX >= 3, "World expanded to >= 7x7 chunk grid (current: %dx%d)" % [TerrainSampler.CHUNK_MAX - TerrainSampler.CHUNK_MIN + 1, TerrainSampler.CHUNK_MAX - TerrainSampler.CHUNK_MIN + 1])
 	# Visit Expanded Downtown North (0,-2), Coastal Lighthouse (-2,2), Expanded Industrial (2,0), Rural (3,0), Mountain Forest (-3,-2)
 	var expansion_checks := [
 		["Downtown Financial District", Vector3(0.0, 0.0, -220.0), Vector2i(0, -2)],

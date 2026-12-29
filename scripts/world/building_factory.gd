@@ -498,3 +498,210 @@ static func build_commercial_plaza(parent: Node3D, pos: Vector3, rot_y_deg: floa
 	_add_box(root, Vector3(17.1, 0.6, 10.4), Vector3(0.0, 7.35, -0.4), conc, false)
 	return root
 
+# ============================================================================
+# 11. CITY HALL (Balai Kota 87 — Colonnade, steps, clocktower dome & plaza)
+# ============================================================================
+static func build_city_hall(parent: Node3D, pos: Vector3, rot_y_deg: float = 0.0) -> Node3D:
+	var root := Node3D.new()
+	root.name = "CityHall"
+	root.position = pos
+	root.rotation_degrees.y = rot_y_deg
+	parent.add_child(root)
+
+	var stone := MaterialLibrary.get_pbr("plaster", Vector3(0.24, 0.24, 0.24), Color(0.92, 0.90, 0.85), 0.82)
+	var base := MaterialLibrary.get_pbr("concrete", Vector3(0.25, 0.25, 0.25), Color(0.78, 0.76, 0.72), 0.85)
+	var roof := MaterialLibrary.get_pbr("roof_tile", Vector3(0.35, 0.35, 0.35), Color(0.76, 0.36, 0.22), 0.84)
+	var gold := MaterialLibrary.get_flat(Color(0.92, 0.74, 0.24), 0.35, 0.65)
+	var win := MaterialLibrary.get_dynamic_window_material()
+
+	# Wide stepped civic plinth & public plaza forecourt
+	_add_box(root, Vector3(36.0, 1.4, 24.0), Vector3(0.0, 0.2, 0.0), base, true)
+	_add_box(root, Vector3(16.0, 0.45, 3.2), Vector3(0.0, 0.65, 12.6), base, true)
+	# Central hall + symmetrical East/West wings
+	_add_box(root, Vector3(30.0, 10.2, 16.0), Vector3(0.0, 5.8, -1.0), stone, true)
+	_add_box(root, Vector3(31.4, 0.65, 17.2), Vector3(0.0, 11.1, -1.0), roof, false)
+	# Front colonnade portico (6 grand pillars)
+	for px in [-9.0, -5.4, -1.8, 1.8, 5.4, 9.0]:
+		_add_cyl(root, 0.42, 0.48, 8.6, Vector3(float(px), 5.2, 8.8), stone, true, 10)
+	_add_box(root, Vector3(21.5, 1.4, 4.2), Vector3(0.0, 10.1, 8.4), stone, false)
+	# Front windows
+	_add_box(root, Vector3(24.0, 2.2, 0.14), Vector3(0.0, 4.2, 7.05), win, false)
+	_add_box(root, Vector3(24.0, 2.2, 0.14), Vector3(0.0, 8.0, 7.05), win, false)
+	# Central clocktower & golden cupola dome
+	_add_box(root, Vector3(6.8, 7.2, 6.8), Vector3(0.0, 14.8, -1.0), stone, true)
+	_add_cyl(root, 0.6, 3.2, 3.4, Vector3(0.0, 20.1, -1.0), roof, false, 14)
+	_add_cyl(root, 0.08, 0.14, 3.5, Vector3(0.0, 23.2, -1.0), gold, false, 6)
+	return root
+
+# ============================================================================
+# 12. SHOPPING COMPLEX (Mall Selatan 87 — Atrium, signage, parking lot)
+# ============================================================================
+static func build_shopping_complex(parent: Node3D, pos: Vector3, rot_y_deg: float = 0.0) -> Node3D:
+	var root := Node3D.new()
+	root.name = "ShoppingComplex"
+	root.position = pos
+	root.rotation_degrees.y = rot_y_deg
+	parent.add_child(root)
+
+	var wall := MaterialLibrary.get_pbr("concrete", Vector3(0.22, 0.22, 0.22), Color(0.86, 0.84, 0.80), 0.80)
+	var accent := MaterialLibrary.get_flat(Color(0.86, 0.30, 0.18), 0.48)
+	var sign_m := MaterialLibrary.get_flat(Color(0.96, 0.72, 0.16), 0.35, 0.1, Color(1.0, 0.76, 0.20), 0.95)
+	var win := MaterialLibrary.get_dynamic_window_material()
+
+	_add_box(root, Vector3(34.0, 1.4, 24.0), Vector3(0.0, -0.5, 0.0), wall, true)
+	_add_box(root, Vector3(32.0, 11.2, 20.0), Vector3(0.0, 5.6, 0.0), wall, true)
+	# Glass atrium facade & entrance canopy
+	_add_box(root, Vector3(14.0, 8.6, 1.6), Vector3(0.0, 4.6, 10.4), win, false)
+	_add_box(root, Vector3(16.5, 0.45, 3.8), Vector3(0.0, 4.1, 12.2), accent, false)
+	# Side retail showcase windows & illuminated mall rooftop sign
+	_add_box(root, Vector3(7.5, 3.2, 0.14), Vector3(-11.2, 2.2, 10.05), win, false)
+	_add_box(root, Vector3(7.5, 3.2, 0.14), Vector3(11.2, 2.2, 10.05), win, false)
+	_add_box(root, Vector3(32.6, 0.8, 20.6), Vector3(0.0, 11.4, 0.0), accent, false)
+	_add_box(root, Vector3(15.0, 1.8, 0.35), Vector3(0.0, 12.6, 10.2), sign_m, false)
+	return root
+
+# ============================================================================
+# 13. RESIDENTIAL SCHOOL CAMPUS (SMA Harapan 87 — Courtyard, flagpole, court)
+# ============================================================================
+static func build_school_campus(parent: Node3D, pos: Vector3, rot_y_deg: float = 0.0) -> Node3D:
+	var root := Node3D.new()
+	root.name = "SchoolCampus"
+	root.position = pos
+	root.rotation_degrees.y = rot_y_deg
+	parent.add_child(root)
+
+	var wall := MaterialLibrary.get_pbr("plaster", Vector3(0.28, 0.28, 0.28), Color(0.94, 0.91, 0.80), 0.86)
+	var roof := MaterialLibrary.get_pbr("roof_tile", Vector3(0.4, 0.4, 0.4), Color(0.80, 0.36, 0.22), 0.84)
+	var conc := MaterialLibrary.get_pbr("concrete", Vector3(0.3, 0.3, 0.3), Color(0.76, 0.75, 0.72), 0.88)
+	var court := MaterialLibrary.get_flat(Color(0.24, 0.46, 0.34), 0.86)
+	var win := MaterialLibrary.get_dynamic_window_material()
+
+	# Deep concrete retaining foundation plinth + courtyard + sports court
+	_add_box(root, Vector3(32.0, 5.2, 28.0), Vector3(0.0, -2.4, 0.0), conc, true)
+	_add_box(root, Vector3(12.0, 0.06, 8.5), Vector3(4.0, 0.23, 6.0), court, false)
+	# Main 2-story classroom wing (North) + side wing (West)
+	_add_box(root, Vector3(26.0, 6.8, 8.0), Vector3(0.0, 3.5, -8.5), wall, true)
+	_add_box(root, Vector3(27.2, 0.45, 9.2), Vector3(0.0, 7.1, -8.5), roof, false)
+	_add_box(root, Vector3(22.0, 1.3, 5.4), Vector3(0.0, 7.9, -8.5), roof, false)
+	_add_box(root, Vector3(22.0, 1.4, 0.14), Vector3(0.0, 2.2, -4.44), win, false)
+	_add_box(root, Vector3(22.0, 1.4, 0.14), Vector3(0.0, 5.2, -4.44), win, false)
+	# West classroom wing
+	_add_box(root, Vector3(7.6, 3.8, 16.0), Vector3(-9.5, 2.0, 3.0), wall, true)
+	_add_box(root, Vector3(8.6, 0.45, 17.0), Vector3(-9.5, 4.1, 3.0), roof, false)
+	# Courtyard flagpole
+	var pole := MaterialLibrary.get_flat(Color(0.84, 0.84, 0.86), 0.4, 0.6)
+	var flag_r := MaterialLibrary.get_flat(Color(0.86, 0.16, 0.16), 0.7)
+	_add_cyl(root, 0.06, 0.09, 7.5, Vector3(0.0, 3.8, 0.0), pole, true, 6)
+	_add_box(root, Vector3(1.4, 0.7, 0.06), Vector3(0.75, 7.1, 0.0), flag_r, false)
+	return root
+
+# ============================================================================
+# 14. LOCAL / RURAL MARKET HALL & VILLAGE CENTER & AGRICULTURAL FIELD
+# ============================================================================
+static func build_market_hall(parent: Node3D, pos: Vector3, rot_y_deg: float = 0.0) -> Node3D:
+	var root := Node3D.new()
+	root.name = "MarketHall"
+	root.position = pos
+	root.rotation_degrees.y = rot_y_deg
+	parent.add_child(root)
+
+	var conc := MaterialLibrary.get_pbr("concrete_worn", Vector3(0.28, 0.28, 0.28), Color(0.76, 0.74, 0.70), 0.88)
+	var zinc := MaterialLibrary.get_pbr("roof_zinc", Vector3(0.32, 0.32, 0.32), Color(0.58, 0.62, 0.66), 0.64, 0.35)
+	var wood := MaterialLibrary.get_pbr("wood", Vector3(0.4, 0.4, 0.4), Color(0.66, 0.48, 0.30), 0.85)
+	var lamp := MaterialLibrary.get_dynamic_lamp_material()
+
+	_add_box(root, Vector3(20.0, 0.35, 13.0), Vector3(0.0, 0.10, 0.0), conc, true)
+	for sx in [-8.6, 0.0, 8.6]:
+		for sz in [-5.2, 5.2]:
+			_add_box(root, Vector3(0.32, 4.4, 0.32), Vector3(float(sx), 2.3, float(sz)), conc, true)
+	_add_box(root, Vector3(21.4, 0.36, 14.2), Vector3(0.0, 4.65, 0.0), zinc, false)
+	_add_box(root, Vector3(16.0, 1.1, 9.6), Vector3(0.0, 5.35, 0.0), zinc, false)
+	# Interior market stalls & warm overhead lamps
+	var stall_cols := [Color(0.84, 0.28, 0.20), Color(0.22, 0.56, 0.80), Color(0.26, 0.66, 0.36)]
+	for i in range(3):
+		var sx := -5.4 + float(i) * 5.4
+		_add_box(root, Vector3(3.6, 1.0, 2.2), Vector3(sx, 0.75, 0.0), wood, true)
+		_add_box(root, Vector3(3.8, 0.14, 2.6), Vector3(sx, 2.35, 0.0), MaterialLibrary.get_flat(stall_cols[i], 0.65), false)
+		_add_box(root, Vector3(0.28, 0.20, 0.28), Vector3(sx, 4.35, 0.0), lamp, false)
+	return root
+
+static func build_agricultural_field(parent: Node3D, pos: Vector3, rot_y_deg: float = 0.0) -> Node3D:
+	var root := Node3D.new()
+	root.name = "AgriculturalField"
+	root.position = pos
+	root.rotation_degrees.y = rot_y_deg
+	parent.add_child(root)
+
+	var soil := MaterialLibrary.get_pbr("dirt", Vector3(0.25, 0.25, 0.25), Color(0.58, 0.46, 0.34), 0.95)
+	var crop := MaterialLibrary.get_foliage(Color(0.32, 0.54, 0.22))
+	var fence := MaterialLibrary.get_pbr("wood", Vector3(0.4, 0.4, 0.4), Color(0.56, 0.44, 0.30), 0.90)
+
+	_add_box(root, Vector3(26.0, 0.20, 18.0), Vector3(0.0, 0.06, 0.0), soil, false)
+	for r in range(-3, 4):
+		_add_box(root, Vector3(23.5, 0.55, 1.05), Vector3(0.0, 0.40, float(r) * 2.2), crop, false)
+	# Perimeter wooden farm rail fence
+	_add_box(root, Vector3(26.4, 0.9, 0.16), Vector3(0.0, 0.45, -9.2), fence, true)
+	_add_box(root, Vector3(26.4, 0.9, 0.16), Vector3(0.0, 0.45, 9.2), fence, true)
+	return root
+
+# ============================================================================
+# 15. SCENIC OBSERVATION VIEWPOINT (Coastal Cliff & Mountain Peak)
+# ============================================================================
+static func build_observation_viewpoint(parent: Node3D, pos: Vector3, rot_y_deg: float = 0.0) -> Node3D:
+	var root := Node3D.new()
+	root.name = "ScenicViewpoint"
+	root.position = pos
+	root.rotation_degrees.y = rot_y_deg
+	parent.add_child(root)
+
+	var wood := MaterialLibrary.get_pbr("wood", Vector3(0.35, 0.35, 0.35), Color(0.62, 0.46, 0.30), 0.86)
+	var stone := MaterialLibrary.get_pbr("rock", Vector3(0.3, 0.3, 0.3), Color(0.60, 0.58, 0.54), 0.92)
+	var roof := MaterialLibrary.get_pbr("roof_tile", Vector3(0.4, 0.4, 0.4), Color(0.74, 0.38, 0.24), 0.84)
+	var lamp := MaterialLibrary.get_dynamic_lamp_material()
+
+	# Stone foundation + cantilevered timber observation deck
+	_add_box(root, Vector3(11.0, 3.6, 9.0), Vector3(0.0, -1.6, 0.0), stone, true)
+	_add_box(root, Vector3(12.0, 0.30, 10.0), Vector3(0.0, 0.35, 0.0), wood, true)
+	# Timber railings around 3 viewing sides
+	_add_box(root, Vector3(12.0, 1.0, 0.16), Vector3(0.0, 0.95, 4.9), wood, true)
+	_add_box(root, Vector3(0.16, 1.0, 10.0), Vector3(-5.9, 0.95, 0.0), wood, true)
+	_add_box(root, Vector3(0.16, 1.0, 10.0), Vector3(5.9, 0.95, 0.0), wood, true)
+	# Shade pavilion & bench
+	for sx in [-2.6, 2.6]:
+		for sz in [-3.2, -0.4]:
+			_add_box(root, Vector3(0.22, 3.1, 0.22), Vector3(float(sx), 2.0, float(sz)), wood, true)
+	_add_box(root, Vector3(6.6, 0.28, 4.2), Vector3(0.0, 3.65, -1.8), roof, false)
+	_add_box(root, Vector3(0.26, 0.26, 0.26), Vector3(0.0, 3.38, -1.8), lamp, false)
+	_add_box(root, Vector3(3.4, 0.14, 0.60), Vector3(0.0, 0.88, -1.8), wood, true)
+	return root
+
+# ============================================================================
+# 16. SMALL MOUNTAIN RELAY FACILITY (Stasiun Relay Gunung)
+# ============================================================================
+static func build_mountain_facility(parent: Node3D, pos: Vector3, rot_y_deg: float = 0.0) -> Node3D:
+	var root := Node3D.new()
+	root.name = "MountainFacility"
+	root.position = pos
+	root.rotation_degrees.y = rot_y_deg
+	parent.add_child(root)
+
+	var conc := MaterialLibrary.get_pbr("concrete_worn", Vector3(0.26, 0.26, 0.26), Color(0.72, 0.72, 0.70), 0.88)
+	var steel := MaterialLibrary.get_pbr("metal", Vector3(0.35, 0.35, 0.35), Color(0.68, 0.70, 0.72), 0.50, 0.55)
+	var red_b := MaterialLibrary.get_flat(Color(0.95, 0.18, 0.14), 0.2, 0.0, Color(1.0, 0.18, 0.12), 2.8)
+	var win := MaterialLibrary.get_dynamic_window_material()
+
+	# Concrete highland pad + operations building
+	_add_box(root, Vector3(24.0, 4.2, 18.0), Vector3(0.0, -1.9, 0.0), conc, true)
+	_add_box(root, Vector3(11.0, 4.4, 8.2), Vector3(-4.2, 2.4, 0.0), conc, true)
+	_add_box(root, Vector3(6.2, 1.4, 0.14), Vector3(-4.2, 2.8, 4.14), win, false)
+	# Tall radio relay antenna tower with blinking red aviation beacon
+	_add_cyl(root, 0.28, 1.35, 22.0, Vector3(5.8, 11.2, -2.0), steel, true, 8)
+	_add_cyl(root, 0.32, 0.32, 0.45, Vector3(5.8, 22.4, -2.0), red_b, false, 8)
+	# Satellite dish on roof
+	_add_cyl(root, 1.6, 0.35, 0.75, Vector3(-4.2, 5.2, 0.0), steel, false, 12)
+	# Helipad circle on concrete apron
+	var pad_m := MaterialLibrary.get_flat(Color(0.92, 0.76, 0.18), 0.6)
+	_add_cyl(root, 4.4, 4.4, 0.06, Vector3(4.8, 0.24, 4.2), pad_m, false, 18)
+	return root
+
+

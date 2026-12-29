@@ -33,8 +33,8 @@ static func build_road_strip(parent: Node3D, p0: Vector3, p1: Vector3, width: fl
 		var rx := cx + right.x * half_w
 		var rz := cz + right.y * half_w
 		var y_center := TerrainSampler.get_height(cx, cz)
-		var y_l := maxf(y_center, TerrainSampler.get_height(lx, lz)) + 0.08
-		var y_r := maxf(y_center, TerrainSampler.get_height(rx, rz)) + 0.08
+		var y_l := maxf(y_center, TerrainSampler.get_height(lx, lz)) + 0.14
+		var y_r := maxf(y_center, TerrainSampler.get_height(rx, rz)) + 0.14
 		left_pts.append(Vector3(lx, y_l, lz))
 		right_pts.append(Vector3(rx, y_r, rz))
 		dists.append(t * total_len)
@@ -94,7 +94,7 @@ static func build_road_strip(parent: Node3D, p0: Vector3, p1: Vector3, width: fl
 			var t := float(k) / float(dash_count)
 			var cx := lerpf(p0.x, p1.x, t)
 			var cz := lerpf(p0.z, p1.z, t)
-			var cy := TerrainSampler.get_height(cx, cz) + 0.105
+			var cy := TerrainSampler.get_height(cx, cz) + 0.165
 			var dash := MeshInstance3D.new()
 			var bm := BoxMesh.new()
 			bm.size = Vector3(0.22, 0.02, 3.6)
@@ -111,7 +111,7 @@ static func build_road_strip(parent: Node3D, p0: Vector3, p1: Vector3, width: fl
 		var curb_mat := MaterialLibrary.get_pbr("concrete", Vector3(0.4, 0.4, 0.4), Color(0.72, 0.72, 0.70), 0.85)
 		var yaw := atan2(fwd.x, fwd.y)
 		var is_ns := absf(fwd.y) > absf(fwd.x)
-		var cross_coords: Array = [-264.0, -144.0, -64.0, 0.0, 64.0, 144.0] if is_ns else [-264.0, -132.0, -64.0, 0.0, 64.0, 132.0, 264.0]
+		var cross_coords: Array = [-396.0, -264.0, -144.0, -64.0, 0.0, 64.0, 144.0] if is_ns else [-396.0, -264.0, -132.0, -64.0, 0.0, 64.0, 132.0, 264.0, 396.0]
 		var sw_segs := maxi(8, int(total_len / 8.0))
 		var seg_len := total_len / float(sw_segs)
 		for side in [-1.0, 1.0]:
@@ -119,6 +119,8 @@ static func build_road_strip(parent: Node3D, p0: Vector3, p1: Vector3, width: fl
 				var t := (float(i) + 0.5) / float(sw_segs)
 				var mid_x := lerpf(p0.x, p1.x, t)
 				var mid_z := lerpf(p0.z, p1.z, t)
+				if TerrainSampler.is_in_river_or_lake(mid_x, mid_z, 8.0):
+					continue
 				# Skip sidewalk piece if it overlaps a perpendicular arterial intersection
 				var axis_val := mid_z if is_ns else mid_x
 				var hits_cross := false
@@ -160,6 +162,78 @@ static func build_road_strip(parent: Node3D, p0: Vector3, p1: Vector3, width: fl
 				holder.add_child(sw_body)
 
 	return holder
+
+static func build_bridge(parent: Node3D, center: Vector3, length: float = 42.0,
+		width: float = 11.5, rot_y_deg: float = 0.0) -> Node3D:
+	var root := Node3D.new()
+	root.name = "RiverBridge"
+	root.position = center
+	root.rotation_degrees.y = rot_y_deg
+	parent.add_child(root)
+
+	var asphalt := MaterialLibrary.get_pbr("asphalt", Vector3(0.2, 0.2, 0.2), Color(0.42, 0.43, 0.46), 0.88)
+	var conc := MaterialLibrary.get_pbr("concrete", Vector3(0.3, 0.3, 0.3), Color(0.76, 0.75, 0.72), 0.86)
+	var rail := MaterialLibrary.get_flat(Color(0.26, 0.28, 0.32), 0.5, 0.5)
+	var yellow := MaterialLibrary.get_flat(Color(0.92, 0.72, 0.16), 0.65)
+
+	# Solid navigable bridge deck (collision_layer = 1)
+	BuildingFactory._add_box(root, Vector3(length, 0.48, width), Vector3(0.0, 0.0, 0.0), conc, true)
+	BuildingFactory._add_box(root, Vector3(length + 0.4, 0.08, width - 1.4), Vector3(0.0, 0.26, 0.0), asphalt, false)
+	BuildingFactory._add_box(root, Vector3(length - 2.0, 0.03, 0.22), Vector3(0.0, 0.31, 0.0), yellow, false)
+
+	# Guardrails + bridge piers down into riverbed
+	for sz in [-width * 0.5 + 0.35, width * 0.5 - 0.35]:
+		BuildingFactory._add_box(root, Vector3(length, 0.95, 0.35), Vector3(0.0, 0.72, float(sz)), conc, true)
+		BuildingFactory._add_box(root, Vector3(length, 0.12, 0.42), Vector3(0.0, 1.24, float(sz)), rail, false)
+	for px in [-length * 0.32, 0.0, length * 0.32]:
+		for sz in [-width * 0.35, width * 0.35]:
+			BuildingFactory._add_cyl(root, 0.55, 0.68, 5.4, Vector3(float(px), -2.7, float(sz)), conc, false, 8)
+	add_streetlamp(root, Vector3(-length * 0.28, 0.25, -width * 0.5 + 0.5), 0.0)
+	add_streetlamp(root, Vector3(length * 0.28, 0.25, width * 0.5 - 0.5), 180.0)
+	return root
+
+static func add_roundabout(parent: Node3D, pos: Vector3, outer_r: float = 11.5) -> void:
+	var root := Node3D.new()
+	root.name = "Roundabout"
+	root.position = pos
+	parent.add_child(root)
+	var asphalt := MaterialLibrary.get_pbr("asphalt", Vector3(0.2, 0.2, 0.2), Color(0.42, 0.43, 0.46), 0.88)
+	var curb := MaterialLibrary.get_pbr("concrete", Vector3(0.35, 0.35, 0.35), Color(0.80, 0.78, 0.74), 0.85)
+	var grass := MaterialLibrary.get_pbr("grass", Vector3(0.3, 0.3, 0.3), Color(0.68, 0.78, 0.62), 0.92)
+	var lamp := MaterialLibrary.get_dynamic_lamp_material()
+	BuildingFactory._add_cyl(root, outer_r, outer_r, 0.16, Vector3(0.0, 0.06, 0.0), asphalt, true, 24)
+	BuildingFactory._add_cyl(root, 4.6, 4.8, 0.42, Vector3(0.0, 0.24, 0.0), curb, true, 20)
+	BuildingFactory._add_cyl(root, 4.1, 4.1, 0.46, Vector3(0.0, 0.26, 0.0), grass, false, 18)
+	BuildingFactory._add_cyl(root, 0.35, 0.55, 2.8, Vector3(0.0, 1.8, 0.0), curb, true, 10)
+	BuildingFactory._add_cyl(root, 0.42, 0.42, 0.42, Vector3(0.0, 3.35, 0.0), lamp, false, 10)
+
+static func add_bus_shelter(parent: Node3D, pos: Vector3, rot_y_deg: float = 0.0) -> void:
+	var root := Node3D.new()
+	root.name = "BusShelter"
+	root.position = pos
+	root.rotation_degrees.y = rot_y_deg
+	parent.add_child(root)
+	var metal := MaterialLibrary.get_flat(Color(0.24, 0.28, 0.34), 0.48, 0.55)
+	var glass := MaterialLibrary.get_flat(Color(0.65, 0.78, 0.86, 0.45), 0.15, 0.1)
+	var wood := MaterialLibrary.get_pbr("wood", Vector3(0.4, 0.4, 0.4), Color(0.64, 0.46, 0.28), 0.84)
+	var bin_mat := MaterialLibrary.get_flat(Color(0.20, 0.54, 0.30), 0.6)
+	BuildingFactory._add_box(root, Vector3(4.2, 0.14, 1.7), Vector3(0.0, 2.55, 0.0), metal, false)
+	for sx in [-1.85, 1.85]:
+		BuildingFactory._add_box(root, Vector3(0.12, 2.5, 0.12), Vector3(float(sx), 1.25, -0.65), metal, true)
+	BuildingFactory._add_box(root, Vector3(3.6, 2.1, 0.06), Vector3(0.0, 1.25, -0.68), glass, false)
+	BuildingFactory._add_box(root, Vector3(2.8, 0.10, 0.48), Vector3(0.0, 0.50, -0.22), wood, true)
+	BuildingFactory._add_cyl(root, 0.24, 0.20, 0.78, Vector3(2.45, 0.39, -0.2), bin_mat, true, 8)
+
+static func add_road_sign(parent: Node3D, pos: Vector3, rot_y_deg: float = 0.0,
+		sign_col: Color = Color(0.16, 0.54, 0.28)) -> void:
+	var root := Node3D.new()
+	root.position = pos
+	root.rotation_degrees.y = rot_y_deg
+	parent.add_child(root)
+	var pole := MaterialLibrary.get_flat(Color(0.62, 0.64, 0.66), 0.5, 0.6)
+	var board := MaterialLibrary.get_flat(sign_col, 0.45, 0.1)
+	BuildingFactory._add_cyl(root, 0.05, 0.06, 3.2, Vector3(0.0, 1.6, 0.0), pole, false, 6)
+	BuildingFactory._add_box(root, Vector3(1.5, 0.75, 0.08), Vector3(0.0, 2.85, 0.0), board, false)
 
 static func add_crosswalk(parent: Node3D, pos: Vector3, rot_y_deg: float, width: float = 9.0) -> void:
 	var white := MaterialLibrary.get_flat(Color(0.90, 0.90, 0.88), 0.72)

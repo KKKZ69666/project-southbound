@@ -80,7 +80,7 @@ static func scatter_for_chunk(parent: Node3D, coord: Vector2i, exclusion_rects: 
 			continue
 
 		var h := TerrainSampler.get_height(wx, wz)
-		if h < TerrainSampler.SEA_LEVEL + 0.15:
+		if h < TerrainSampler.SEA_LEVEL + 0.15 or TerrainSampler.is_in_river_or_lake(wx, wz, 4.0):
 			continue
 
 		var region := TerrainSampler.get_region(wx, wz)
